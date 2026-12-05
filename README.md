@@ -2,6 +2,8 @@
 
 Physician-built bedside and ICU teaching simulators by Matthew Tucker, DO, pulmonary and critical care, a companion to [pulmcritcare.com](https://www.pulmcritcare.com).
 
+Built by Matthew Tucker, DO, with Grok.
+
 **Live:** [https://pulmcritcare-simulation.vercel.app](https://pulmcritcare-simulation.vercel.app)
 
 ## Simulators
