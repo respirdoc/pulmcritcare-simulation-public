@@ -1,0 +1,267 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #ffffff;
+  --color-ink: #111827;
+  --color-ink-muted: #4b5563;
+  --color-rule: #e5e7eb;
+  --color-surface: #ffffff;
+  --color-elevated: #f3f4f6;
+  --color-wash: #f8fafb;
+  --color-fg: #111827;
+  --color-muted: #4b5563;
+  --color-subtle: #6b7280;
+  --color-border: #e5e7eb;
+  --color-primary: #4396b5;
+  --color-primary-fg: #ffffff;
+  --color-primary-25: #eef6f9;
+  --color-primary-50: #dceef4;
+  --color-primary-100: #b9dce8;
+  --color-primary-200: #8fc5d8;
+  --color-primary-700: #357a94;
+  --color-primary-800: #2a6175;
+  --color-ok: #15803d;
+  --color-warn: #b45309;
+  --color-crit: #dc2626;
+  --color-info: #4396b5;
+  --color-console: #0f1419;
+  --color-console-2: #161c24;
+  --color-console-border: #2a3340;
+  --color-console-glow: #1e3a4c;
+  --color-console-fg: #e8edf4;
+  --color-console-muted: #8b97a8;
+  --color-console-subtle: #5c6778;
+  --color-vital-ok: #4ade80;
+  --color-vital-warn: #fbbf24;
+  --color-vital-crit: #f87171;
+  --color-spo2: #4ade80;
+  --color-art: #f87171;
+  --color-co2: #4396b5;
+  --color-venous: #57a0be;
+  --color-aic: #000000;
+  --color-aic-fg: #f4f6f8;
+  --color-aic-muted: #9aa3ad;
+  --color-aic-red: #ff2a2a;
+  --color-aic-red-dim: #b51d1d;
+  --color-aic-green: #1ee66a;
+  --color-aic-green-dim: #0b8a3c;
+  --color-aic-navy: #101b4a;
+  --color-aic-navy-2: #18265e;
+  --color-aic-amber: #f0c419;
+  --color-aic-line: #2a3140;
+  --color-hls: #e6e1d6;
+  --color-hls-bezel: #cfc8b8;
+  --color-hls-face: #f7f4ee;
+  --color-hls-ink: #1c2430;
+  --color-hls-muted: #5c6570;
+  --color-hls-line: #d9d3c7;
+  --color-hls-flow: #1a4f86;
+  --color-hls-bar: #2f6fad;
+  --color-hls-banner: #e6c84a;
+  --color-servo: #161616;
+  --color-servo-2: #222222;
+  --color-servo-line: #3a3a3a;
+  --color-servo-yellow: #ffe14a;
+  --color-servo-green: #7dff6b;
+  --color-servo-fg: #f3f3f3;
+  --color-servo-muted: #9b9b9b;
+  --color-cath: #07090c;
+  --color-cath-2: #121820;
+  --color-cath-line: #243041;
+  --color-cath-fg: #e7eef6;
+  --color-cath-muted: #8b97a8;
+  --color-cath-yellow: #f5d76e;
+  --color-cath-green: #3ddc97;
+  --color-cath-red: #ff5d5d;
+  --color-cath-cyan: #5ec8e6;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    min-height: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    color: var(--color-ink);
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .console-grid {
+    background-color: var(--color-console);
+    background-image:
+      linear-gradient(color-mix(in oklab, var(--color-console-glow) 28%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in oklab, var(--color-console-glow) 28%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--color-console-fg);
+  }
+}
+
+@keyframes flow-dash {
+  to {
+    stroke-dashoffset: -48;
+  }
+}
+
+@keyframes alarm-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes chatter {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1.5px);
+  }
+  75% {
+    transform: translateX(1.5px);
+  }
+}
+
+.flow-line {
+  stroke-dasharray: 10 8;
+  animation: flow-dash var(--flow-ms, 1.4s) linear infinite;
+}
+
+.flow-line.is-stopped {
+  animation: none;
+  stroke-dasharray: none;
+}
+
+.alarm-pulse {
+  animation: alarm-pulse 1.1s ease-in-out infinite;
+}
+
+.chatter-shake {
+  animation: chatter 0.12s linear infinite;
+}
+
+@keyframes rhc-sweep {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(520px);
+  }
+}
+
+.rhc-sweep {
+  animation: rhc-sweep 2.8s linear infinite;
+}
+
+.monitor-sweep-host {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+}
+
+.monitor-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: color-mix(in oklab, var(--color-console-fg) 40%, transparent);
+  animation: monitor-sweep 2.8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes monitor-sweep {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100cqi);
+  }
+}
+
+@keyframes impeller-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.impeller-spin {
+  transform-origin: 50% 50%;
+  animation: impeller-spin 1.1s linear infinite;
+}
+
+.impeller-spin.is-slow {
+  animation-duration: 2.4s;
+}
+
+.impeller-spin.is-stopped {
+  animation: none;
+}
+
+@keyframes debrief-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.debrief-backdrop {
+  animation: debrief-in 180ms ease-out;
+}
+
+.debrief-card {
+  animation: debrief-in 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
