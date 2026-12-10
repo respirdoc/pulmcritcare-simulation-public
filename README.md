@@ -30,3 +30,7 @@ npm run build
 ## Disclaimer
 
 These simulators are for education. They are not a medical device and are not for clinical decision-making.
+
+## License
+
+This project is released under the [MIT License](LICENSE).
