@@ -42,15 +42,15 @@ export function settlePhysiology(
   const mode: VentMode = modeOf(state);
 
   const pbw = n(v, "pbw", 70);
-  let vtSet = clamp(n(v, "vt", 6 * pbw), 180, 900);
-  let rr = clamp(n(v, "rr", 16), 4, 40);
-  let fio2 = clamp(n(v, "fio2", 0.5), 0.21, 1);
-  let peep = clamp(n(v, "peep", 5), 0, 24);
+  const vtSet = clamp(n(v, "vt", 6 * pbw), 180, 900);
+  const rr = clamp(n(v, "rr", 16), 4, 40);
+  const fio2 = clamp(n(v, "fio2", 0.5), 0.21, 1);
+  const peep = clamp(n(v, "peep", 5), 0, 24);
   let flowLpm = clamp(n(v, "flowLpm", 60), 20, 120);
-  let ti = clamp(n(v, "ti", 0.9), 0.4, 2.2);
-  let pc = clamp(n(v, "pc", 15), 5, 40);
-  let ps = clamp(n(v, "ps", 8), 0, 25);
-  let trigger = clamp(n(v, "trigger", 2), 0.5, 8);
+  const ti = clamp(n(v, "ti", 0.9), 0.4, 2.2);
+  const pc = clamp(n(v, "pc", 15), 5, 40);
+  const ps = clamp(n(v, "ps", 8), 0, 25);
+  const trigger = clamp(n(v, "trigger", 2), 0.5, 8);
   let hco3 = n(v, "hco3", 24);
   const pressors = n(v, "pressors", 0);
 

@@ -5,6 +5,8 @@ export * from "./actions";
 export * from "./physiology";
 export * from "./scenarios";
 export * from "./waves";
+export * from "./mechanics";
+export * from "./sweep";
 export * from "./sandbox";
 
 export function modeName(mode: string) {
