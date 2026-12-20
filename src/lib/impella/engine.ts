@@ -161,8 +161,12 @@ function defaultAction(state: ImpellaState, actionId: string): Partial<ImpellaSt
       }
       break;
     case "p_down":
-      v.pLevel = Math.max(1, Math.round(v.pLevel ?? 2) - 1);
-      log.push(`P-level → ${v.pLevel}`);
+      v.pLevel = Math.max(0, Math.round(v.pLevel ?? 2) - 1);
+      log.push(
+        v.pLevel <= 0
+          ? "P-level → 0. Pump is off — do not linger here (thrombosis)."
+          : `P-level → ${v.pLevel}`,
+      );
       break;
     case "fluid_bolus":
       bump("cvp", 3.2);
@@ -215,13 +219,22 @@ function defaultAction(state: ImpellaState, actionId: string): Partial<ImpellaSt
       log.push("Afterload reduced. Impella should deliver more flow at the same P-level.");
       break;
     case "reposition":
-      flags.malposition = false;
-      flags.positionOk = true;
-      log.push("Device repositioned under imaging. Inlet mid-cavity, outlet above the AV.");
+      if ((flags.malposition || flags.inAorta) && !flags.echoDone) {
+        flags.malposition = true;
+        flags.inAorta = true;
+        flags.positionOk = false;
+        log.push("Blind pull-back: both signals now look aortic and motor current flattened — Position in Aorta.");
+      } else {
+        flags.malposition = false;
+        flags.inAorta = false;
+        flags.positionOk = true;
+        log.push("Device repositioned under imaging. Inlet mid-cavity, outlet above the AV.");
+      }
       break;
     case "fix_purge":
       flags.purgeFail = false;
       flags.purgeFixed = true;
+      flags.motorFail = false;
       v.purgePressure = 420;
       v.purgeFlow = 14;
       log.push("Purge cassette / line exchanged. Pressure back in range.");

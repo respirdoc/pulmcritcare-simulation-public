@@ -545,6 +545,7 @@ export const cases: RhcCase[] = [
       postcapPh: true,
       hfpef: true,
       wet: true,
+      afib: true,
     },
     help: [
       "High PA with PCWP >15 and PVR ≤2 is isolated post-capillary PH.",

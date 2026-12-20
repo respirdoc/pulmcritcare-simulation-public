@@ -1,13 +1,13 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import {
   aoWave,
-  beatPhase,
   lvWave,
   motorWave,
   type AicKind,
   type AicMetrics,
 } from "@/lib/impella";
 import { cn } from "@/lib/utils";
+import { ImpellaSweep } from "./ImpellaSweep";
 
 export type WaveDemoKind = AicKind;
 
@@ -142,10 +142,11 @@ export function WaveCard({
             </>
           }
         >
-          <DemoSweep
+          <ImpellaSweep
             metrics={m}
             yMin={placeLo}
             yMax={160}
+            glow={3}
             traces={[
               { color: "#ff2a2a", fn: aoWave, width: 2.1 },
               { color: "#f4f6f8", fn: lvWave, width: 1.9 },
@@ -174,10 +175,11 @@ export function WaveCard({
             </>
           }
         >
-          <DemoSweep
+          <ImpellaSweep
             metrics={m}
             yMin={mcLo}
             yMax={mcHi}
+            glow={3}
             traces={[{ color: "#1ee66a", fn: motorWave, width: 2.2 }]}
           />
         </MiniRow>
@@ -310,129 +312,3 @@ function MiniRow({
   );
 }
 
-function DemoSweep({
-  metrics,
-  yMin,
-  yMax,
-  traces,
-}: {
-  metrics: AicMetrics;
-  yMin: number;
-  yMax: number;
-  traces: { color: string; fn: (t: number, m: AicMetrics) => number; width: number }[];
-}) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const mRef = useRef(metrics);
-  mRef.current = metrics;
-  const tracesRef = useRef(traces);
-  tracesRef.current = traces;
-
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let raf = 0;
-    let visible = true;
-    const windowSec = 10;
-    const gap = 0.035;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    const resize = () => {
-      const rec = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.floor(rec.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rec.height * dpr));
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-
-    const io = new IntersectionObserver(
-      ([entry]) => {
-        visible = entry?.isIntersecting ?? false;
-      },
-      { rootMargin: "80px" },
-    );
-    io.observe(canvas);
-
-    const paint = (now: number) => {
-      const m = mRef.current;
-      const list = tracesRef.current;
-      const w = canvas.width;
-      const h = canvas.height;
-      const recW = canvas.clientWidth || w;
-      ctx.fillStyle = "#000000";
-      ctx.fillRect(0, 0, w, h);
-
-      const sweep = reduce ? 0.92 : (now % windowSec) / windowSec;
-      const range = yMax - yMin;
-      const toY = (val: number) => {
-        const u = (val - yMin) / range;
-        return h - u * (h - 4) - 2;
-      };
-
-      for (const tr of list) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.strokeStyle = tr.color;
-        ctx.shadowColor = tr.color;
-        ctx.shadowBlur = 3 * (w / Math.max(recW, 1));
-        ctx.lineWidth = tr.width * Math.max(1.1, w / Math.max(recW, 1));
-        ctx.lineJoin = "round";
-        ctx.lineCap = "round";
-        let started = false;
-        const steps = Math.min(720, Math.max(200, w));
-        for (let i = 0; i <= steps; i++) {
-          const xNorm = i / steps;
-          const dist = (xNorm - sweep + 1) % 1;
-          if (!reduce && dist < gap) {
-            started = false;
-            continue;
-          }
-          const ageSec = (1 - xNorm) * windowSec;
-          const phase = beatPhase(now - ageSec, m.hr, m.kind);
-          const y = toY(tr.fn(phase, m));
-          const x = xNorm * w;
-          if (!started) {
-            ctx.moveTo(x, y);
-            started = true;
-          } else {
-            ctx.lineTo(x, y);
-          }
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      if (!reduce) {
-        ctx.strokeStyle = "rgba(244,246,248,0.45)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(sweep * w, 0);
-        ctx.lineTo(sweep * w, h);
-        ctx.stroke();
-      }
-    };
-
-    const loop = (ts: number) => {
-      if (visible) paint(ts / 1000);
-      raf = requestAnimationFrame(loop);
-    };
-
-    if (reduce) {
-      paint(0);
-    } else {
-      raf = requestAnimationFrame(loop);
-    }
-
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      io.disconnect();
-    };
-  }, [yMin, yMax]);
-
-  return <canvas ref={ref} className="block h-full w-full" />;
-}

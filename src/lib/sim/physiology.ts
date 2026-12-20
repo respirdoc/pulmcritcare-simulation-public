@@ -14,6 +14,82 @@ function n(v: Record<string, number>, key: string, fallback: number) {
   return typeof x === "number" && !Number.isNaN(x) ? x : fallback;
 }
 
+function hash01(i: number, seed = 1) {
+  const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/** Mixing-cloud position: 0 at the aortic root, 1 toward the diaphragm. */
+export function mixingCloudPosition(nativeCO: number, artFlow: number) {
+  const native = Math.max(0, nativeCO);
+  const retro = Math.max(0, artFlow);
+  return clamp(native / Math.max(native + retro, 0.25), 0, 1);
+}
+
+/** Native LV ejection fraction remaining against VA afterload. */
+export function vaEjectionFraction(opts: {
+  nativeCO: number;
+  ino: number;
+  svr: number;
+  artFlow: number;
+  lvDistend: boolean;
+  lvUnloaded: boolean;
+}) {
+  const contractility = clamp(opts.nativeCO / 4.6, 0.08, 1.25) + opts.ino * 0.07;
+  const afterload = opts.svr / 1100 + opts.artFlow * 0.14;
+  let eject = clamp(contractility / Math.max(afterload, 0.35), 0.04, 1);
+  if (opts.lvDistend && !opts.lvUnloaded) eject *= 0.18;
+  if (opts.lvUnloaded) eject = clamp(eject * 1.35 + 0.12, 0.08, 1);
+  return eject;
+}
+
+export function vaPulsePressureTarget(opts: {
+  nativeCO: number;
+  artFlow: number;
+  eject: number;
+  lvUnloaded: boolean;
+}) {
+  const nativeShare = opts.nativeCO / Math.max(opts.nativeCO + opts.artFlow, 0.4);
+  const unloaded = opts.lvUnloaded ? 5 : 0;
+  return clamp(4 + 42 * opts.eject * (0.35 + 0.65 * nativeShare) + unloaded, 3, 52);
+}
+
+export function vaPcwpTarget(opts: {
+  eject: number;
+  artFlow: number;
+  svr: number;
+  cvp: number;
+  ino: number;
+  lvDistend: boolean;
+  lvUnloaded: boolean;
+  pressors: number;
+}) {
+  let pcwp =
+    8 +
+    (1 - opts.eject) * 16 +
+    opts.artFlow * 1.35 +
+    Math.max(0, opts.svr - 1000) * 0.007 +
+    Math.max(0, opts.cvp - 10) * 0.22 +
+    opts.pressors * 0.8;
+  if (opts.lvDistend && !opts.lvUnloaded) pcwp += 9;
+  if (opts.lvUnloaded) pcwp -= 7;
+  pcwp -= opts.ino * 1.6;
+  return clamp(pcwp, 4, 38);
+}
+
+/** Drainage chatter: irregular suction collapse rather than a flat flow tax. */
+export function chatterSample(timeSec: number, seed = 4) {
+  const spike =
+    Math.sin(timeSec * 21.4) * 8.4 +
+    Math.sin(timeSec * 49.1 + 1.1) * 5.1 +
+    (hash01(Math.floor(timeSec * 17), seed) - 0.5) * 11;
+  const collapse =
+    0.58 +
+    0.22 * (0.5 + 0.5 * Math.sin(timeSec * 12.6 + 0.4)) +
+    (hash01(Math.floor(timeSec * 13) + 5, seed + 2) - 0.5) * 0.16;
+  return { spike, collapse: clamp(collapse, 0.48, 0.9) };
+}
+
 /** Continuous ECMO physiology. Flags drive pathology; numbers follow. */
 export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState> {
   const v = { ...state.values };
@@ -44,7 +120,7 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
   if (air) flow = approach(n(v, "flow", 0.8), 0.15, 0.35);
   if (decann) flow = 0;
 
-  // Chatter / suction
+  // Chatter / suction — erratic venous collapse, not a flat 18% flow tax.
   let pven =
     -10 -
     (rpm / 85) * (13 / Math.max(n(v, "cvp", 10), 2.4));
@@ -52,11 +128,17 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
   if (f.tamponade) pven -= 12;
   if (targetFlow > drainCap + 0.2) pven -= 14;
   pven = clamp(pven, -140, 10);
-  if (pven < -70 && targetFlow > drainCap) {
-    flow *= 0.82;
+  const suction = pven < -70 && targetFlow > drainCap;
+  if (suction) {
+    const chatter = chatterSample(state.timeSec, Math.round(rpm));
+    const suctionMean = clamp(Math.min(pven, -82), -108, -82);
+    pven = clamp(suctionMean + chatter.spike, -128, -64);
+    flow *= chatter.collapse;
     v.pfhb = n(v, "pfhb", 10) + dtSec * 1.6;
+    v.chatter = 1;
     alarms.add("CHATTER / SUCTION");
   } else {
+    v.chatter = 0;
     alarms.delete("CHATTER / SUCTION");
     v.pfhb = approach(n(v, "pfhb", 10), 8, 0.04 * dtSec);
   }
@@ -105,7 +187,7 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
     alarms.delete("A-LIMB STASIS");
   }
 
-  // Membrane
+  // Membrane — ΔP is the oxygenator gradient and must equal Part − Pint.
   let oxyEff = f.oxyFail ? 0.32 : 0.97;
   let deltaP = f.oxyFail ? 42 + n(v, "deltaP", 42) * 0.02 : 10 + flow * 1.4;
   if (f.oxyFail) {
@@ -116,12 +198,19 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
     alarms.delete("ΔP HIGH");
   }
   if (f.thrombosis) deltaP += 8;
+  deltaP = clamp(deltaP, 4, 90);
 
   const fdo2 = clamp(n(v, "fdo2", 0.8), 0.21, 1);
   const postMemSat = clamp(48 + 50 * oxyEff * (0.22 + 0.78 * fdo2), 40, 100);
 
   // Native lung + VO2
-  const lung = f.lungsImproved ? 0.58 : f.lungFail ? 0.14 : 0.3;
+  const lung = f.lungsImproved
+    ? 0.84
+    : f.lungFail || f.northSouth
+      ? 0.14
+      : va
+        ? 0.78
+        : 0.3;
   let nativeSat = 68 + 28 * lung;
   if (f.vo2Reduced) nativeSat += 4;
   if (f.sepsis) nativeSat -= 4;
@@ -132,8 +221,6 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
   const mix = clamp(qeff / Math.max(nativeCO, 1.4), 0, 1);
 
   let spo2 = nativeSat * (1 - mix) + postMemSat * mix;
-  if (f.recirculation) spo2 -= 7;
-  if (recirc > 0.2 && !va) spo2 -= (recirc - 0.2) * 22;
   if (f.oxyFail) spo2 -= 4;
   spo2 = clamp(spo2, 40, 100);
   // Recovered / wean-ready lungs: do not let low FdO₂ mix crush a patient
@@ -143,27 +230,43 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
   }
 
   let spo2Upper = spo2;
-  if ((va || hybrid) && (f.northSouth || hybrid)) {
-    const upperMix = hybrid ? clamp(qVen / Math.max(nativeCO, 1.4), 0, 1) : 0;
-    if (f.northSouth && !hybrid) {
-      spo2Upper = clamp(nativeSat - 6 + (f.lungsImproved ? 14 : 0), 50, 99);
-      spo2 = clamp((spo2 + postMemSat) / 2 + 2, 70, 100);
-      alarms.add("DIFFERENTIAL SAT");
-    } else if (hybrid) {
-      // Oxygenated RA return mixes into native CO (head / coronaries).
-      spo2Upper = clamp(nativeSat * (1 - upperMix) + postMemSat * upperMix, 50, 99);
-      if (qVen >= 1) {
-        spo2Upper = clamp(spo2Upper + Math.min(5, (qVen - 0.85) * 3.4), 50, 99);
-      }
-      if (f.vvaMode) {
-        spo2 = clamp(nativeSat * (1 - mix) + postMemSat * mix, 40, 100);
-      } else {
-        spo2 = clamp((spo2 + postMemSat) / 2 + 2, 70, 100);
-      }
-      if (spo2Upper < 88 && nativeSat < 86) alarms.add("DIFFERENTIAL SAT");
-      else alarms.delete("DIFFERENTIAL SAT");
-      if (qVen >= 1.0 && spo2Upper >= 86) f.northSouth = false;
+  const artForCloud = hybrid ? qArt : flow;
+  const cloud = mixingCloudPosition(nativeCO, artForCloud);
+  v.mixCloud = cloud;
+  if (va && !hybrid) {
+    // Femoral VA: retrograde oxygenated flow vs antegrade native ejection.
+    // A distal cloud (recovering heart + sick lungs) leaves the arch on native blood.
+    const upperNative = clamp(0.08 + 0.92 * cloud, 0.08, 0.96);
+    const lowerNative = clamp(0.04 + 0.18 * cloud, 0.02, 0.35);
+    spo2Upper = clamp(nativeSat * upperNative + postMemSat * (1 - upperNative), 50, 99);
+    spo2 = clamp(nativeSat * lowerNative + postMemSat * (1 - lowerNative), 40, 100);
+    if (f.oxyFail) {
+      spo2 -= 4;
+      spo2Upper -= 3;
     }
+    spo2 = clamp(spo2, 40, 100);
+    spo2Upper = clamp(spo2Upper, 40, 100);
+    if (spo2 - spo2Upper >= 6 || (spo2Upper < 88 && nativeSat < 86 && nativeCO > 2.4)) {
+      alarms.add("DIFFERENTIAL SAT");
+    } else {
+      alarms.delete("DIFFERENTIAL SAT");
+    }
+  } else if (hybrid) {
+    const upperMix = clamp(qVen / Math.max(nativeCO, 1.4), 0, 1);
+    // Oxygenated RA return mixes into native CO (head / coronaries).
+    spo2Upper = clamp(nativeSat * (1 - upperMix) + postMemSat * upperMix, 50, 99);
+    if (qVen >= 1) {
+      spo2Upper = clamp(spo2Upper + Math.min(5, (qVen - 0.85) * 3.4), 50, 99);
+    }
+    if (f.vvaMode) {
+      spo2 = clamp(nativeSat * (1 - mix) + postMemSat * mix, 40, 100);
+    } else {
+      const lowerNative = clamp(0.08 + 0.28 * cloud, 0, 0.5);
+      spo2 = clamp(nativeSat * lowerNative + postMemSat * (1 - lowerNative), 70, 100);
+    }
+    if (spo2Upper < 88 && nativeSat < 86) alarms.add("DIFFERENTIAL SAT");
+    else alarms.delete("DIFFERENTIAL SAT");
+    if (qVen >= 1.0 && spo2Upper >= 86) f.northSouth = false;
   } else {
     alarms.delete("DIFFERENTIAL SAT");
   }
@@ -180,10 +283,11 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
   const paco2 = approach(n(v, "paco2", 45), targetPaco2, 0.22 + dtSec * 0.15);
   const ph = clamp(7.4 - 0.0082 * (paco2 - 40) - (n(v, "lactate", 2) - 1.5) * 0.012, 6.85, 7.58);
 
-  // Hemodynamics
+  // Hemodynamics — VA pulse pressure and PCWP stay coupled to RPM, native CO, and SVR.
   const svr = n(v, "svr", va ? 1100 : 900) + n(v, "pressors", 0) * 180;
   let map: number;
   let pp = n(v, "pp", va ? 16 : 40);
+  let pcwp = n(v, "pcwp", va ? 16 : 10);
   if (va || hybrid) {
     const artFlow = hybrid ? qArt : flow;
     const support = artFlow * 8.2 + n(v, "pressors", 0) * 6;
@@ -193,12 +297,36 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
       v.cvp = approach(n(v, "cvp", 12), 16, 0.08);
       if (f.rvFail) map -= 4;
     }
+    const eject = vaEjectionFraction({
+      nativeCO,
+      ino: n(v, "ino", 0),
+      svr,
+      artFlow,
+      lvDistend: !!f.lvDistend,
+      lvUnloaded: !!f.lvUnloaded,
+    });
+    const ppTarget = vaPulsePressureTarget({
+      nativeCO,
+      artFlow,
+      eject,
+      lvUnloaded: !!f.lvUnloaded,
+    });
+    pp = approach(pp, ppTarget, 0.28);
+    const pcwpTarget = vaPcwpTarget({
+      eject,
+      artFlow,
+      svr,
+      cvp: n(v, "cvp", 12),
+      ino: n(v, "ino", 0),
+      lvDistend: !!f.lvDistend,
+      lvUnloaded: !!f.lvUnloaded,
+      pressors: n(v, "pressors", 0),
+    });
+    pcwp = approach(pcwp, pcwpTarget, 0.22);
+    v.lvEject = eject;
     if (f.lvDistend && !f.lvUnloaded) {
-      pp = approach(pp, 5, 0.12);
       map += 4;
       v.cvp = approach(n(v, "cvp", 16), 20, 0.08);
-    } else if (f.lvUnloaded) {
-      pp = approach(pp, 18, 0.15);
     }
     if (f.limbIschemia) alarms.add("LIMB THREAT");
     else alarms.delete("LIMB THREAT");
@@ -208,9 +336,12 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
       const co = n(v, "nativeCO", 5);
       map -= co < 2.4 ? 24 : 6;
       pp = approach(pp, co < 2.4 ? 10 : 28, 0.12);
+      pcwp = approach(pcwp, co < 2.4 ? 8 : 14, 0.1);
     } else {
       pp = approach(pp, 38, 0.1);
+      pcwp = approach(pcwp, f.lungFail ? 16 : 10, 0.1);
     }
+    v.lvEject = clamp(nativeCO / 5.2, 0.1, 1.2);
   }
   if (f.bleeding) {
     v.hb = clamp(hb - dtSec * 0.08, 4.5, 16);
@@ -251,15 +382,18 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
   v.gateVen = clamp(n(v, "gateVen", hybrid ? 70 : 0), 0, 100);
   v.recircPct = recirc * 100;
   v.pven = pven;
-  v.deltaP = clamp(deltaP, 4, 90);
+  v.deltaP = clamp(deltaP, 0, 90);
   // Display pressures for the pump face: inlet, oxygenator, outlet, arterial temperature.
+  // ΔP = Part − Pint in every state, including thrombosis and a stopped pump.
   if (pumpDead || air || decann || flow < 0.15) {
-    v.part = approach(n(v, "part", 4), 2, 0.4);
-    v.pint = approach(n(v, "pint", 4), 3, 0.4);
+    v.part = 3;
+    v.deltaP = 1;
+    v.pint = v.part - v.deltaP;
     v.tart = approach(n(v, "tart", 36.5), 24.2, 0.03 * Math.max(dtSec, 0.2));
   } else {
-    v.part = clamp(28 + flow * 26 + (f.oxyFail ? 35 : 0), 8, 280);
-    v.pint = clamp(v.part - v.deltaP * 0.35, -10, 260);
+    v.part = clamp(28 + flow * 26 + (f.oxyFail ? 35 : 0) + (f.thrombosis ? 10 : 0), 8, 280);
+    if (v.part - v.deltaP < -10) v.part = v.deltaP - 10;
+    v.pint = v.part - v.deltaP;
     v.tart = approach(n(v, "tart", 36.5), 36.6, 0.35);
   }
   v.pao2 = clamp(38 + (spo2 - 70) * 3.2 + flow * 18 * fdo2, 32, 420);
@@ -271,6 +405,9 @@ export function settlePhysiology(state: SimState, dtSec = 0.5): Partial<SimState
   v.svo2 = svo2;
   v.map = map;
   v.pp = pp;
+  v.pcwp = clamp(pcwp, 2, 42);
+  v.aoDias = clamp(map - pp / 3, 8, 140);
+  v.aoSys = clamp(v.aoDias + pp, 12, 180);
   v.paco2 = paco2;
   v.ph = ph;
   v.lactate = lactate;
@@ -549,6 +686,12 @@ export function clampVitals(values: Record<string, number>) {
     act: [80, 420],
     cvp: [0, 32],
     pp: [0, 80],
+    pcwp: [2, 42],
+    aoSys: [12, 190],
+    aoDias: [8, 150],
+    mixCloud: [0, 1],
+    lvEject: [0, 1.4],
+    chatter: [0, 1],
     pressors: [0, 5],
     ino: [0, 4],
     hr: [0, 220],

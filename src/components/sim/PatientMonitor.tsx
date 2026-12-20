@@ -1,5 +1,7 @@
-import type { SimState } from "@/lib/sim";
+import { useMemo } from "react";
+import { waveCtxFromState, type SimState } from "@/lib/sim";
 import { cn } from "@/lib/utils";
+import { LiveEcmoWaves } from "./LiveWaves";
 
 export function PatientMonitor({
   state,
@@ -17,6 +19,7 @@ export function PatientMonitor({
   const v = state.values;
   const showUpper = mode === "VA" || hybrid;
   const arrested = state.arrested;
+  const waveCtx = useMemo(() => waveCtxFromState(state), [state]);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-console-border bg-console text-console-fg shadow-lg" aria-label="Patient monitor">
@@ -33,12 +36,29 @@ export function PatientMonitor({
         <Big label="MAP" unit="mmHg" value={Math.round(v.map ?? 0)} tone={toneMap(v.map ?? 0)} />
       </div>
 
+      <div className="border-t border-console-border px-2 py-2">
+        <div className="mb-1 flex items-baseline justify-between px-1">
+          <p className="font-mono text-2xs uppercase tracking-widest text-console-muted">Arterial · CVP</p>
+          <p className="font-mono text-2xs tabular text-console-fg">
+            {Math.round(v.aoSys ?? (v.map ?? 0) + ((v.pp ?? 0) * 2) / 3)}/
+            {Math.round(v.aoDias ?? (v.map ?? 0) - (v.pp ?? 0) / 3)} ({Math.round(v.map ?? 0)})
+          </p>
+        </div>
+        <LiveEcmoWaves
+          ctx={waveCtx}
+          lanes={["abp", "cvp"]}
+          tall
+          ariaLabel="Arterial line and CVP stationary sweep"
+        />
+      </div>
+
       <div className="grid grid-cols-2 gap-px border-t border-console-border bg-console-border sm:grid-cols-4">
         {showUpper ? (
           <Small label="R-hand SpO₂" unit="%" value={Math.round(v.spo2Upper ?? v.spo2 ?? 0)} tone={toneSat(v.spo2Upper ?? v.spo2 ?? 0)} />
         ) : null}
         <Small label="Pulse P" unit="mmHg" value={Math.round(v.pp ?? 0)} />
         <Small label="CVP" unit="mmHg" value={Math.round(v.cvp ?? 0)} />
+        {showUpper ? <Small label="PCWP" unit="mmHg" value={Math.round(v.pcwp ?? 0)} /> : null}
         <Small label="pH" value={(v.ph ?? 7.4).toFixed(2)} tone={(v.ph ?? 7.4) < 7.2 ? "crit" : (v.ph ?? 7.4) < 7.3 ? "warn" : "ok"} />
         <Small label="PaCO₂" unit="mmHg" value={Math.round(v.paco2 ?? 0)} tone={(v.paco2 ?? 0) > 60 ? "crit" : (v.paco2 ?? 0) > 50 ? "warn" : "ok"} />
         <Small label="PaO₂" unit="mmHg" value={Math.round(v.pao2 ?? 0)} />

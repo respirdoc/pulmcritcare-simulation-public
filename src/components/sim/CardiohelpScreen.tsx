@@ -1,5 +1,7 @@
-import type { SimState } from "@/lib/sim";
+import { useMemo } from "react";
+import { waveCtxFromState, type SimState } from "@/lib/sim";
 import { cn } from "@/lib/utils";
+import { LiveEcmoWaves } from "./LiveWaves";
 
 const ALARM_COPY: Record<string, string> = {
   "CODE BLUE": "Pump stopped — patient in arrest",
@@ -61,8 +63,12 @@ export function CardiohelpScreen({
   const flow = v.flow ?? 0;
   const rpm = v.rpm ?? 0;
   const stopped = flow < 0.15;
-  const part = v.part ?? (stopped ? 2 : 28 + flow * 26);
-  const pint = v.pint ?? (stopped ? 3 : part - (v.deltaP ?? 15) * 0.35);
+  const part = v.part ?? (stopped ? 3 : 28 + flow * 26);
+  const deltaP = v.deltaP ?? (stopped ? 1 : 15);
+  const partShown = Math.round(part);
+  const deltaShown = Math.round(deltaP);
+  const pintShown = partShown - deltaShown;
+  const waveCtx = useMemo(() => waveCtxFromState(state), [state]);
   const alarmId = ALARM_ORDER.find((id) => state.alarms.includes(id));
   const crit = !!alarmId && CRIT.has(alarmId);
   const mm = String(Math.floor(state.timeSec / 60)).padStart(2, "0");
@@ -151,9 +157,20 @@ export function CardiohelpScreen({
 
         <div className="grid grid-cols-2 border-t border-hls-line sm:grid-cols-4">
           <Readout symbol="Pven" unit="mmHg" value={round(v.pven)} />
-          <Readout symbol="Pint" unit="mmHg" value={round(pint)} />
-          <Readout symbol="Part" unit="mmHg" value={round(part)} />
-          <Readout symbol="Δp" unit="mmHg" value={round(v.deltaP)} warn={(v.deltaP ?? 0) > 40} />
+          <Readout symbol="Pint" unit="mmHg" value={String(pintShown)} />
+          <Readout symbol="Part" unit="mmHg" value={String(partShown)} />
+          <Readout symbol="Δp" unit="mmHg" value={String(deltaShown)} warn={deltaP > 40} />
+        </div>
+
+        <div className="border-t border-hls-line bg-console px-2 py-2">
+          <p className="mb-1 px-1 font-mono text-2xs uppercase tracking-widest text-hls-muted">
+            Drainage · pump flow
+          </p>
+          <LiveEcmoWaves
+            ctx={waveCtx}
+            lanes={["pven", "flow"]}
+            ariaLabel="Drainage pressure and pump flow stationary sweep"
+          />
         </div>
 
         <div className="grid grid-cols-2 border-t border-hls-line sm:grid-cols-4">

@@ -1,39 +1,18 @@
 import type { VentMode, VentState, WaveKind } from "./types";
+import {
+  defaultMechanicsFields,
+  mechanicsBreaths,
+  sampleMechanicsAt,
+  type MechanicsCtx,
+} from "./mechanics";
 
-export interface WaveCtx {
-  mode: VentMode;
-  peep: number;
-  pip: number;
-  pplat: number;
-  autoPeep: number;
-  vt: number;
-  rr: number;
-  flowLpm: number;
-  ti: number;
-  leakFrac: number;
-  flowStarve: boolean;
-  doubleTrigger: boolean;
-  autoTrigger: boolean;
-  missedTrigger: boolean;
-  reverseTrigger: boolean;
-  cardiogenic: boolean;
-  overdistend: boolean;
-  highRaw: boolean;
-}
+export type WaveCtx = MechanicsCtx;
 
 export interface WaveSample {
   t: number;
   paw: number;
   flow: number;
   vol: number;
-}
-
-function clamp(n: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, n));
-}
-
-function wrap01(t: number) {
-  return ((t % 1) + 1) % 1;
 }
 
 export function modeOf(state: VentState): VentMode {
@@ -45,13 +24,14 @@ export function modeOf(state: VentState): VentMode {
 export function waveCtxFromState(state: VentState): WaveCtx {
   const v = state.values;
   const f = state.flags;
+  const highRaw = !!f.secretions || !!f.bronchospasm || !!f.copd || (v.raw ?? 10) > 18;
   return {
     mode: modeOf(state),
     peep: v.peep ?? 5,
     pip: v.pip ?? 22,
     pplat: v.pplat ?? 18,
     autoPeep: v.autoPeep ?? 0,
-    vt: v.vtExhaled ?? v.vt ?? 420,
+    vt: v.vt ?? v.vtExhaled ?? 420,
     rr: v.totalRr ?? v.rr ?? 16,
     flowLpm: v.flowLpm ?? 60,
     ti: v.ti ?? 0.9,
@@ -63,7 +43,18 @@ export function waveCtxFromState(state: VentState): WaveCtx {
     reverseTrigger: !!f.reverseTrigger,
     cardiogenic: !!f.cardiogenic || !!f.autoTrigger,
     overdistend: !!f.overdistend || (v.drivingP ?? 0) > 18,
-    highRaw: !!f.secretions || !!f.bronchospasm || (v.raw ?? 10) > 18,
+    highRaw,
+    copd: !!f.copd,
+    secretions: !!f.secretions && !f.suctioned,
+    inspHold: !!f.inspHold,
+    expHold: !!f.expHold,
+    paralyzed: !!f.paralyzed,
+    crs: v.crs ?? 48,
+    raw: v.raw ?? 10,
+    hr: v.hr ?? 92,
+    trigger: v.trigger ?? 2,
+    pc: v.pc ?? 15,
+    ps: v.ps ?? 8,
   };
 }
 
@@ -79,7 +70,7 @@ export function kindFromState(state: VentState): WaveKind {
   if (f.flowStarve) return "flow_starve";
   if ((v.autoPeep ?? 0) > 4 || f.autoPeep) return "autopeep";
   if (f.overdistend) return "beaking";
-  if (f.secretions || f.bronchospasm) return "high_raw";
+  if (f.secretions || f.bronchospasm || f.copd) return "high_raw";
   if (f.ards || f.acs || f.pneumo || (f.mh && !f.dantrolene)) return "low_crs";
   if (f.cardiogenic) return "cardiogenic";
   const mode = modeOf(state);
@@ -97,7 +88,7 @@ export function demoCtx(kind: WaveKind): WaveCtx {
     autoPeep: 0,
     vt: 420,
     rr: 16,
-    flowLpm: 60,
+    flowLpm: 28,
     ti: 0.9,
     leakFrac: 0,
     flowStarve: false,
@@ -108,36 +99,49 @@ export function demoCtx(kind: WaveKind): WaveCtx {
     cardiogenic: false,
     overdistend: false,
     highRaw: false,
+    ...defaultMechanicsFields(),
   };
   switch (kind) {
     case "pc_normal":
-      return { ...base, mode: "PC", pip: 20, pplat: 20 };
+      return { ...base, mode: "PC", pip: 20, pplat: 20, pc: 15 };
     case "psv_normal":
-      return { ...base, mode: "PSV", pip: 16, pplat: 14, rr: 18 };
+      return { ...base, mode: "PSV", pip: 16, pplat: 14, rr: 18, ps: 8 };
     case "high_raw":
-      return { ...base, pip: 42, pplat: 18, highRaw: true, flowLpm: 50 };
+      return { ...base, pip: 42, pplat: 18, highRaw: true, flowLpm: 28, raw: 28, secretions: true };
     case "low_crs":
-      return { ...base, pip: 38, pplat: 34, peep: 12 };
+      return { ...base, pip: 38, pplat: 34, peep: 12, crs: 22 };
     case "autopeep":
-      return { ...base, autoPeep: 10, pip: 28, pplat: 22, rr: 24, ti: 0.8, highRaw: true };
+      return {
+        ...base,
+        autoPeep: 10,
+        pip: 28,
+        pplat: 22,
+        rr: 24,
+        ti: 0.8,
+        flowLpm: 32,
+        highRaw: true,
+        copd: true,
+        raw: 24,
+        crs: 42,
+      };
     case "leak":
-      return { ...base, leakFrac: 0.38, vt: 260 };
+      return { ...base, leakFrac: 0.38, vt: 420, flowLpm: 28 };
     case "flow_starve":
-      return { ...base, flowStarve: true, flowLpm: 35, pip: 18 };
+      return { ...base, flowStarve: true, flowLpm: 28, pip: 18 };
     case "double_trigger":
-      return { ...base, doubleTrigger: true, ti: 0.55, pip: 30 };
+      return { ...base, doubleTrigger: true, ti: 0.55, pip: 30, flowLpm: 46 };
     case "auto_trigger":
-      return { ...base, autoTrigger: true, cardiogenic: true, rr: 28 };
+      return { ...base, autoTrigger: true, cardiogenic: true, rr: 28, trigger: 1 };
     case "missed_trigger":
-      return { ...base, missedTrigger: true, autoPeep: 8, highRaw: true };
+      return { ...base, missedTrigger: true, autoPeep: 8, highRaw: true, copd: true, raw: 22 };
     case "reverse_trigger":
       return { ...base, reverseTrigger: true, mode: "VC" };
     case "beaking":
-      return { ...base, overdistend: true, pip: 40, pplat: 36, vt: 700, peep: 8 };
+      return { ...base, overdistend: true, pip: 40, pplat: 36, vt: 700, peep: 8, crs: 28 };
     case "cardiogenic":
-      return { ...base, cardiogenic: true, mode: "PSV" };
+      return { ...base, cardiogenic: true, mode: "PSV", hr: 96, ps: 8 };
     case "bpf":
-      return { ...base, leakFrac: 0.55, vt: 180, peep: 12 };
+      return { ...base, leakFrac: 0.55, vt: 420, peep: 12, flowLpm: 28 };
     default:
       return base;
   }
@@ -147,138 +151,18 @@ function cycleSec(ctx: WaveCtx) {
   return 60 / Math.max(6, ctx.rr);
 }
 
-function tiFrac(ctx: WaveCtx) {
-  const T = cycleSec(ctx);
-  return clamp(ctx.ti / T, 0.18, 0.55);
-}
-
-function expTau(ctx: WaveCtx) {
-  return ctx.highRaw ? 0.42 : 0.18;
-}
-
-/**
- * Sample one breath-normalized time u ∈ [0,1] → Paw (cmH2O), flow (L/s), vol (mL).
- * Extra asynchrony events are overlaid in sampleBreaths().
- */
-function samplePhase(u: number, ctx: WaveCtx): { paw: number; flow: number; vol: number } {
-  const tInsp = tiFrac(ctx);
-  const peepTot = ctx.peep + ctx.autoPeep * 0.35;
-  const pip = ctx.pip;
-  const pplat = ctx.pplat;
-  const vt = Math.max(80, ctx.vt);
-  const peakFlow = ctx.mode === "VC" ? ctx.flowLpm / 60 : (pip - peepTot) / 12;
-  const tau = expTau(ctx);
-  const leak = clamp(ctx.leakFrac, 0, 0.85);
-
-  let paw = peepTot;
-  let flow = 0;
-  let vol = 0;
-
-  if (u < tInsp) {
-    const x = u / tInsp;
-    if (ctx.mode === "VC") {
-      flow = peakFlow;
-      vol = vt * x;
-      const resistive = pip - pplat;
-      paw = peepTot + resistive + (pplat - peepTot) * x;
-      if (ctx.flowStarve) {
-        paw -= Math.sin(x * Math.PI) * 9;
-      }
-    } else {
-      // PC / PSV — square pressure, decelerating flow
-      const rise = ctx.mode === "PSV" ? clamp(x / 0.18, 0, 1) : clamp(x / 0.08, 0, 1);
-      paw = peepTot + (pip - peepTot) * rise;
-      flow = peakFlow * Math.exp(-x / 0.35);
-      vol = vt * (1 - Math.exp(-x / 0.32));
-      if (ctx.mode === "PSV") {
-        paw -= (1 - x) * 1.4;
-      }
-    }
-  } else {
-    const y = (u - tInsp) / Math.max(0.05, 1 - tInsp);
-    const trapped = ctx.autoPeep > 3;
-    const expRemain = trapped ? clamp(ctx.autoPeep / 18, 0.12, 0.45) : 0.02 * leak;
-    vol = vt * (1 - leak) * Math.exp(-y / tau) + vt * leak * 0.55 + vt * expRemain * (1 - y * 0.3);
-    flow = -peakFlow * 0.85 * Math.exp(-y / tau);
-    if (trapped) flow = Math.min(flow, -0.08);
-    paw = peepTot + (pplat - peepTot) * Math.exp(-y / 0.12);
-    if (ctx.cardiogenic) {
-      flow += Math.sin(u * Math.PI * 8) * 0.07;
-      paw += Math.sin(u * Math.PI * 8) * 0.6;
-    }
-  }
-
-  if (ctx.overdistend && u < tInsp && u / tInsp > 0.7) {
-    paw += (u / tInsp - 0.7) * 18;
-  }
-
-  return { paw, flow, vol };
-}
-
-function missedEffort(u: number): number {
-  // Small negative Paw / flow blip in mid-expiration that does not trigger.
-  const c = 0.62;
-  const d = (u - c) / 0.035;
-  return Math.exp(-d * d);
-}
-
-function reverseEffort(u: number, tInsp: number): number {
-  const c = tInsp + 0.08;
-  const d = (u - c) / 0.045;
-  return Math.exp(-d * d);
-}
-
 /** Sample one point at cycle-normalized time (can be > 1). */
 export function sampleAt(ctx: WaveCtx, tCycles: number): { paw: number; flow: number; vol: number } {
-  const cycle = Math.floor(tCycles);
-  let u = wrap01(tCycles);
-  const tInsp = tiFrac(ctx);
-
-  // Double-trigger: a second inspiration jammed into late inspiration / early expiration
-  // on even cycles.
-  if (ctx.doubleTrigger && cycle % 2 === 0 && u > tInsp * 0.72 && u < tInsp * 0.72 + tInsp * 0.7) {
-    u = ((u - tInsp * 0.72) / (tInsp * 0.7)) * tInsp;
-  }
-
-  // Auto-trigger: extra short breaths inserted in the second half of odd cycles.
-  if (ctx.autoTrigger && cycle % 2 === 1 && u > 0.45 && u < 0.45 + tInsp * 0.85) {
-    u = ((u - 0.45) / (tInsp * 0.85)) * tInsp;
-  }
-
-  let { paw, flow, vol } = samplePhase(u, ctx);
-
-  if (ctx.missedTrigger) {
-    const e = missedEffort(wrap01(tCycles));
-    paw -= e * 4.5;
-    flow -= e * 0.22;
-  }
-  if (ctx.reverseTrigger) {
-    const e = reverseEffort(wrap01(tCycles), tInsp);
-    paw -= e * 5;
-    flow += e * 0.35;
-    if (e > 0.5 && wrap01(tCycles) > tInsp) {
-      const stacked = samplePhase(((wrap01(tCycles) - tInsp) / 0.4) * tInsp, ctx);
-      paw = Math.max(paw, stacked.paw * 0.85);
-      vol += stacked.vol * 0.35;
-    }
-  }
-
-  return { paw, flow, vol };
+  return sampleAtTime(ctx, tCycles * cycleSec(ctx));
 }
 
 export function sampleAtTime(ctx: WaveCtx, tSec: number): { paw: number; flow: number; vol: number } {
-  return sampleAt(ctx, tSec / cycleSec(ctx));
+  const s = sampleMechanicsAt(ctx, tSec);
+  return { paw: s.paw, flow: s.flow, vol: s.vol };
 }
 
 export function sampleBreaths(ctx: WaveCtx, cycles = 2.4, n = 240): WaveSample[] {
-  const T = cycleSec(ctx);
-  const out: WaveSample[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = (i / n) * cycles;
-    const s = sampleAt(ctx, t);
-    out.push({ t: t * T, paw: s.paw, flow: s.flow, vol: s.vol });
-  }
-  return out;
+  return mechanicsBreaths(ctx, cycles, n);
 }
 
 export function toPath(
@@ -308,7 +192,7 @@ export function rangeFor(samples: WaveSample[], key: "paw" | "flow" | "vol"): { 
   }
   if (key === "flow") {
     const m = Math.max(0.4, Math.max(Math.abs(min), Math.abs(max)));
-    return { min: -m * 1.15, max: m * 1.15 };
+    return { min: -m * 1.18, max: m * 1.18 };
   }
   if (key === "paw") return { min: Math.min(-2, min - 2), max: max + 4 };
   return { min: Math.min(0, min), max: max * 1.08 + 20 };

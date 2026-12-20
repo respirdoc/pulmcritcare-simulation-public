@@ -1,59 +1,27 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { RhcState } from "@/lib/rhc";
-import { paShape, pcwpShape, raShape, rvShape, type PacKind } from "@/lib/rhc/waves";
+import { kindOf, waveCaption, waveCtxFromState, type PacChannel } from "@/lib/rhc";
+import { LiveRhCWaves } from "./LiveWaves";
 
-const MONO = "IBM Plex Mono, monospace";
-
-type Channel = "ra" | "rv" | "pa" | "pcwp" | "all";
-type WaveKind = PacKind;
-
-function toPath(
-  samples: number,
-  cycles: number,
-  fn: (t: number) => number,
-  w: number,
-  h: number,
-): string {
-  let d = "";
-  for (let i = 0; i <= samples; i++) {
-    const x = (i / samples) * w;
-    const t = (i / samples) * cycles;
-    const y = h - fn(t) * (h - 8) - 4;
-    d += i === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
-  }
-  return d;
-}
-
-function kindOf(state: RhcState): WaveKind {
-  const f = state.flags;
-  if (f.notZeroed) return "low";
-  if (f.tamponade && !f.drained) return "tamponade";
-  if (f.overwedge || f.falseWedge) return "overwedge";
-  if (f.largeV) return "largeV";
-  if (f.rvStrain || f.rvInfarct || f.massivePe || f.precapPh || (f.airEmbolus && !f.airCleared))
-    return "strain";
-  return "normal";
-}
+type Channel = PacChannel | "all";
 
 const TRACES: {
-  id: Exclude<Channel, "all">;
+  id: PacChannel;
   label: string;
-  stroke: string;
   text: string;
-  fn: (t: number, kind: WaveKind) => number;
-  marks?: boolean;
 }[] = [
-  { id: "ra", label: "RA", stroke: "stroke-cath-cyan", text: "text-cath-cyan", fn: raShape, marks: true },
-  { id: "rv", label: "RV", stroke: "stroke-cath-fg", text: "text-cath-fg", fn: rvShape },
-  { id: "pa", label: "PA", stroke: "stroke-cath-yellow", text: "text-cath-yellow", fn: paShape },
-  { id: "pcwp", label: "PCWP", stroke: "stroke-cath-green", text: "text-cath-green", fn: pcwpShape, marks: true },
+  { id: "ra", label: "RA", text: "text-cath-cyan" },
+  { id: "rv", label: "RV", text: "text-cath-fg" },
+  { id: "pa", label: "PA", text: "text-cath-yellow" },
+  { id: "pcwp", label: "PCWP", text: "text-cath-green" },
 ];
 
 export function WaveformPanel({ state }: { state: RhcState }) {
   const kind = kindOf(state);
+  const ctx = useMemo(() => waveCtxFromState(state), [state]);
   const [channel, setChannel] = useState<Channel>("pa");
-  const caption = captionFor(kind, state);
+  const caption = waveCaption(kind, state);
   const wedge = state.alarms.includes("WEDGE?");
   const focused = TRACES.find((trace) => trace.id === channel);
 
@@ -63,6 +31,8 @@ export function WaveformPanel({ state }: { state: RhcState }) {
         <p className="font-mono text-2xs uppercase tracking-widest text-cath-muted">Right heart catheter</p>
         <p className="font-mono text-2xs uppercase tracking-widest text-cath-muted">
           {kind === "normal" ? "sinus" : kind}
+          {ctx.afib && kind !== "afib" ? " · afib" : ""}
+          {ctx.trSevere ? " · tr" : ""}
         </p>
       </header>
 
@@ -94,12 +64,29 @@ export function WaveformPanel({ state }: { state: RhcState }) {
       </div>
 
       {focused ? (
-        <FocusedTrace state={state} trace={focused} kind={kind} />
+        <FocusedTrace state={state} trace={focused} ctx={ctx} />
       ) : (
         <div className="space-y-1 px-2 pb-2">
-          {TRACES.map((trace) => (
-            <TraceRow key={trace.id} state={state} trace={trace} kind={kind} tall={false} />
-          ))}
+          <p className="px-1 font-mono text-2xs uppercase tracking-widest text-cath-muted">
+            Shared mmHg scale · ECG timed
+          </p>
+          <LiveRhCWaves
+            key="all"
+            ctx={ctx}
+            channels={["ecg", "ra", "rv", "pa", "pcwp"]}
+            tall
+            theme="cath"
+            showMarks
+            ariaLabel="All chambers with ECG on a shared mmHg scale"
+          />
+          <div className="grid grid-cols-4 gap-1 px-1">
+            {TRACES.map((trace) => (
+              <div key={trace.id} className="text-center">
+                <div className={cn("font-mono text-2xs uppercase tracking-widest", trace.text)}>{trace.label}</div>
+                <div className="font-mono text-2xs text-cath-fg">{reading(trace.id, state)}</div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -134,62 +121,32 @@ export function WaveformPanel({ state }: { state: RhcState }) {
 function FocusedTrace({
   state,
   trace,
-  kind,
+  ctx,
 }: {
   state: RhcState;
   trace: (typeof TRACES)[number];
-  kind: WaveKind;
+  ctx: ReturnType<typeof waveCtxFromState>;
 }) {
   return (
     <div className="px-2 pb-2">
       <div className="mb-1 flex items-end justify-between px-1">
-        <p className={cn("font-mono text-2xs uppercase tracking-widest", trace.text)}>{trace.label}</p>
+        <p className={cn("font-mono text-2xs uppercase tracking-widest", trace.text)}>{trace.label} · mmHg</p>
         <p className={cn("font-mono text-3xl tabular leading-none", trace.text)}>{reading(trace.id, state)}</p>
       </div>
-      <TraceRow state={state} trace={trace} kind={kind} tall />
+      <LiveRhCWaves
+        key={trace.id}
+        ctx={ctx}
+        channels={["ecg", trace.id]}
+        tall
+        theme="cath"
+        showMarks
+        ariaLabel={`${trace.label} waveform with ECG, mmHg scale`}
+      />
     </div>
   );
 }
 
-function TraceRow({
-  state,
-  trace,
-  kind,
-  tall,
-}: {
-  state: RhcState;
-  trace: (typeof TRACES)[number];
-  kind: WaveKind;
-  tall: boolean;
-}) {
-  const h = tall ? 132 : 56;
-  const useKind =
-    kind === "overwedge" || kind === "largeV" ? (trace.id === "pcwp" ? kind : "normal") : kind;
-  const path = toPath(220, tall ? 2.4 : 2, (t) => trace.fn(t, useKind), 520, h);
-
-  return (
-    <div className={cn("grid items-center gap-2", tall ? "grid-cols-1" : "grid-cols-[3.2rem_1fr]")}>
-      {tall ? null : (
-        <div className="text-right">
-          <div className={cn("font-mono text-2xs uppercase tracking-widest", trace.text)}>{trace.label}</div>
-          <div className="font-mono text-2xs text-cath-fg">{reading(trace.id, state)}</div>
-        </div>
-      )}
-      <div className={cn("monitor-sweep-host w-full", tall ? "h-36 sm:h-44" : "h-14")}>
-        <svg viewBox={`0 0 520 ${h}`} className="h-full w-full" role="img" aria-label={`${trace.label} waveform`}>
-          <path d={`M0 ${h / 2} H520`} className="stroke-cath-line" strokeWidth="0.6" />
-          <path d={path} className={cn(trace.stroke, "fill-none")} strokeWidth={tall ? 2.2 : 1.7} strokeLinejoin="round" strokeLinecap="round" />
-          {trace.marks && useKind !== "overwedge" && useKind !== "low" ? (
-            <Marks kind={useKind} channel={trace.id} h={h} />
-          ) : null}
-        </svg>
-        <span className="monitor-sweep" aria-hidden />
-      </div>
-    </div>
-  );
-}
-
-function reading(id: Exclude<Channel, "all">, state: RhcState) {
+function reading(id: PacChannel, state: RhcState) {
   const v = state.values;
   if (id === "ra") return `${Math.round(v.ra ?? 0)}`;
   if (id === "rv") return `${Math.round(v.rvSys ?? 0)}/${Math.round(v.ra ?? 0)}`;
@@ -219,34 +176,4 @@ function Num({
       <div className={cn("mt-1 font-mono text-lg tabular leading-none", hot ? "text-cath-red" : tone)}>{value}</div>
     </div>
   );
-}
-
-function Marks({ kind, channel, h }: { kind: WaveKind; channel: string; h: number }) {
-  const scale = h / 56;
-  const isPcwp = channel === "pcwp";
-  const aX = isPcwp ? 52 : 42;
-  const vX = isPcwp ? 172 : 161;
-  const xX = isPcwp ? 110 : 104;
-  const yX = isPcwp ? 214 : 203;
-  const aY = (kind === "tamponade" ? 18 : 14) * scale;
-  const vY = (kind === "largeV" && isPcwp ? 6 : kind === "tamponade" ? 20 : 18) * scale;
-  const yLabel = kind === "tamponade" ? "y∅" : "y";
-  return (
-    <g className="fill-cath-muted" fontSize={Math.min(11, 8 * scale)} fontFamily={MONO}>
-      <text x={aX} y={aY}>a</text>
-      {kind !== "largeV" ? <text x={xX} y={44 * scale}>x</text> : null}
-      <text x={vX} y={vY}>v</text>
-      <text x={yX} y={(kind === "tamponade" ? 36 : 44) * scale}>{yLabel}</text>
-    </g>
-  );
-}
-
-function captionFor(kind: WaveKind, state: RhcState): string {
-  if (kind === "tamponade") return "Equalized diastolic plateau. RA y descent blunted.";
-  if (kind === "largeV") return "Giant v waves on the wedge — read the tracing, not the mean.";
-  if (kind === "overwedge") return "Damped, too-high wedge. Confirm sat / fluoro / morphology.";
-  if (kind === "strain") return "Tall PA, low PCWP, RA struggling. RV strain pattern.";
-  if (kind === "low") return "Every chamber is impossibly low. Check the zero.";
-  if (state.flags.notZeroed) return "Transducer height looks wrong.";
-  return "Pick a chamber. RA a/x/v/y, RV, PA with notch, PCWP a/v. Read end-expiration.";
 }

@@ -1,26 +1,38 @@
 import { useEffect, useRef } from "react";
-import { fvLoopPath, pvLoopPath, sampleAtTime, sampleBreaths, type WaveCtx, type WaveKind } from "@/lib/vent";
+import {
+  fvLoopPath,
+  inEraseGap,
+  pvLoopPath,
+  rangeFor,
+  sampleAtTime,
+  sampleBreaths,
+  SWEEP_GAP,
+  SWEEP_WINDOW_SEC,
+  type WaveCtx,
+  type WaveKind,
+} from "@/lib/vent";
 
 const PAW = "#ffe14a";
 const FLOW = "#7dff6b";
 const VOL = "#f2f2f2";
 const GROUND = "#161616";
 const GRID = "#3a3a3a";
-const WINDOW_SEC = 10;
-const GAP = 0.03;
 
 function pawRange(ctx: WaveCtx) {
-  return { min: Math.min(-2, ctx.peep - 4), max: Math.max(ctx.pip + 8, 32) };
+  return { min: Math.min(-4, ctx.peep - 6), max: Math.max(ctx.pip + 10, 32) };
 }
 
 function flowRange(ctx: WaveCtx) {
-  const peak = Math.max(0.45, ctx.flowLpm / 60);
-  const m = peak * 1.35;
-  return { min: -m, max: m };
+  const samples = sampleBreaths(ctx, 1.2, 90);
+  return rangeFor(samples, "flow");
 }
 
 function volRange(ctx: WaveCtx) {
-  return { min: 0, max: Math.max(ctx.vt * 1.18, 220) };
+  const samples = sampleBreaths(ctx, 1.2, 90);
+  const fromTrace = rangeFor(samples, "vol");
+  const stack = ctx.doubleTrigger || ctx.reverseTrigger ? 2.35 : 1.22;
+  const trap = ctx.autoPeep > 2 ? ctx.autoPeep * Math.max(12, ctx.crs) * 0.35 : 0;
+  return { min: 0, max: Math.max(fromTrace.max, ctx.vt * stack + trap, 220) };
 }
 
 function prefersReduce() {
@@ -75,36 +87,103 @@ export function LiveScalars({
     );
     io.observe(canvas);
 
-    const traces: { key: "paw" | "flow" | "vol"; color: string; range: (c: WaveCtx) => { min: number; max: number }; mid: boolean }[] = [
-      { key: "paw", color: PAW, range: pawRange, mid: false },
-      { key: "flow", color: FLOW, range: flowRange, mid: true },
-      { key: "vol", color: VOL, range: volRange, mid: false },
+    const traces: { key: "paw" | "flow" | "vol"; color: string; mid: boolean }[] = [
+      { key: "paw", color: PAW, mid: false },
+      { key: "flow", color: FLOW, mid: true },
+      { key: "vol", color: VOL, mid: false },
     ];
+    let rangeCtx: WaveCtx | null = null;
+    let ranges = {
+      paw: { min: -2, max: 32 },
+      flow: { min: -1, max: 1 },
+      vol: { min: 0, max: 500 },
+    };
+
+    let cols = 0;
+    let pawBuf = new Float32Array(0);
+    let flowBuf = new Float32Array(0);
+    let volBuf = new Float32Array(0);
+    let filled = new Uint8Array(0);
+    let written = 0;
+    let liveT = 0;
+    let lastNow: number | null = null;
+
+    const writeCol = (col: number, c: WaveCtx, t: number) => {
+      const s = sampleAtTime(c, t);
+      pawBuf[col] = s.paw;
+      flowBuf[col] = s.flow;
+      volBuf[col] = s.vol;
+      filled[col] = 1;
+    };
+
+    const resetBuffer = (nextCols: number, c: WaveCtx, nowSec: number) => {
+      cols = nextCols;
+      pawBuf = new Float32Array(cols);
+      flowBuf = new Float32Array(cols);
+      volBuf = new Float32Array(cols);
+      filled = new Uint8Array(cols);
+      liveT = nowSec;
+      written = cols;
+      for (let i = 0; i < cols; i++) {
+        const t = liveT - ((cols - 1 - i) / cols) * SWEEP_WINDOW_SEC;
+        writeCol(i, c, t);
+      }
+    };
 
     const paint = (nowSec: number) => {
       const c = ctxRef.current;
+      if (c !== rangeCtx) {
+        rangeCtx = c;
+        ranges = { paw: pawRange(c), flow: flowRange(c), vol: volRange(c) };
+      }
       const { w, h, recW } = sizeCanvas(canvas);
       g.fillStyle = GROUND;
       g.fillRect(0, 0, w, h);
 
       const band = h / 3;
-      const sweep = reduce ? 0.92 : (nowSec % WINDOW_SEC) / WINDOW_SEC;
       const scale = Math.max(1.1, w / Math.max(recW, 1));
       const steps = Math.min(560, Math.max(180, Math.floor(w * 0.7)));
+      if (cols !== steps) resetBuffer(steps, c, nowSec);
+
+      if (lastNow == null) lastNow = nowSec;
+      let dt = Math.max(0, nowSec - lastNow);
+      lastNow = nowSec;
+      if (dt > SWEEP_WINDOW_SEC) {
+        resetBuffer(steps, c, nowSec);
+        dt = 0;
+      }
+      liveT += dt;
+
+      if (!reduce) {
+        const target = written + (dt / SWEEP_WINDOW_SEC) * cols;
+        while (written < target) {
+          written += 1;
+          const col = (written - 1) % cols;
+          const remain = target - written;
+          writeCol(col, c, liveT - remain * (SWEEP_WINDOW_SEC / cols));
+        }
+      }
+
+      const cursorCol = reduce ? cols - 1 : (Math.max(0, written - 1) % cols);
+      const sweep = reduce ? 0.92 : cursorCol / Math.max(1, cols - 1);
+      const gapCols = Math.max(2, Math.round(SWEEP_GAP * cols));
       const pts: { x: number; paw: number; flow: number; vol: number; skip: boolean }[] = [];
-      for (let i = 0; i <= steps; i++) {
-        const xNorm = i / steps;
-        const dist = (xNorm - sweep + 1) % 1;
-        const skip = !reduce && dist < GAP;
-        const s = skip ? { paw: 0, flow: 0, vol: 0 } : sampleAtTime(c, nowSec - (1 - xNorm) * WINDOW_SEC);
-        pts.push({ x: xNorm * w, paw: s.paw, flow: s.flow, vol: s.vol, skip });
+      for (let i = 0; i < cols; i++) {
+        const skip = !reduce && (filled[i] === 0 || inEraseGap(i, cursorCol, cols, gapCols));
+        pts.push({
+          x: (i / Math.max(1, cols - 1)) * w,
+          paw: pawBuf[i] ?? 0,
+          flow: flowBuf[i] ?? 0,
+          vol: volBuf[i] ?? 0,
+          skip,
+        });
       }
 
       for (let b = 0; b < 3; b++) {
         const tr = traces[b];
         const y0 = b * band;
         const y1 = y0 + band;
-        const r = tr.range(c);
+        const r = ranges[tr.key];
         const span = Math.max(0.01, r.max - r.min);
         const toY = (val: number) => y1 - 4 - ((val - r.min) / span) * (band - 8);
 
