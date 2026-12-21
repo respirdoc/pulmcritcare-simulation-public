@@ -1,12 +1,14 @@
 import { useEffect, useRef } from "react";
 import {
-  channelValue,
   inEraseGap,
-  marksForSampleWindow,
+  labelCtxKey,
+  labelX,
   pressureRange,
+  refreshLaneLabels,
   sampleAtTime,
   SWEEP_GAP,
   SWEEP_WINDOW_SEC,
+  type AnchoredWaveLabel,
   type PacChannel,
   type WaveCtx,
   type WaveSample,
@@ -106,11 +108,26 @@ export function LiveRhCWaves({
       pcwp: new Float32Array(0),
     };
     let filled = new Uint8Array(0);
+    let colTimes = new Float64Array(0);
+    let samplesByCol: (WaveSample | null)[] = [];
     let written = 0;
     let liveT = 0;
     let lastNow: number | null = null;
-    let lastSample: WaveSample | null = null;
-    const history: WaveSample[] = [];
+    let lastLabelKey = "";
+    let lastLaneKey = "";
+    const labelsByLane: Record<PacChannel, AnchoredWaveLabel[]> = {
+      ra: [],
+      rv: [],
+      pa: [],
+      pcwp: [],
+    };
+
+    const clearLabels = () => {
+      labelsByLane.ra = [];
+      labelsByLane.rv = [];
+      labelsByLane.pa = [];
+      labelsByLane.pcwp = [];
+    };
 
     const writeCol = (col: number, c: WaveCtx, t: number) => {
       const s = sampleAtTime(c, t);
@@ -120,9 +137,8 @@ export function LiveRhCWaves({
       buf.pa[col] = s.pa;
       buf.pcwp[col] = s.pcwp;
       filled[col] = 1;
-      lastSample = s;
-      history.push(s);
-      if (history.length > 240) history.splice(0, history.length - 240);
+      colTimes[col] = s.t;
+      samplesByCol[col] = s;
     };
 
     const resetBuffer = (nextCols: number, c: WaveCtx, nowSec: number) => {
@@ -133,9 +149,13 @@ export function LiveRhCWaves({
       buf.pa = new Float32Array(cols);
       buf.pcwp = new Float32Array(cols);
       filled = new Uint8Array(cols);
-      liveT = nowSec;
+      colTimes = new Float64Array(cols);
+      samplesByCol = Array.from({ length: cols }, () => null);
+      // Keep the prefilled window on non-negative sample times so the stationary
+      // trace is a real 8 s history instead of a clamped t=0 plateau.
+      liveT = Math.max(nowSec, SWEEP_WINDOW_SEC);
       written = cols;
-      history.length = 0;
+      clearLabels();
       for (let i = 0; i < cols; i++) {
         const t = liveT - ((cols - 1 - i) / cols) * SWEEP_WINDOW_SEC;
         writeCol(i, c, t);
@@ -152,6 +172,14 @@ export function LiveRhCWaves({
       const scale = Math.max(1.1, w / Math.max(recW, 1));
       const steps = Math.min(640, Math.max(200, Math.floor(w * 0.75)));
       if (cols !== steps) resetBuffer(steps, c, nowSec);
+
+      const labelKey = labelCtxKey(c);
+      const laneKey = lanes.join(",");
+      if (labelKey !== lastLabelKey || laneKey !== lastLaneKey) {
+        clearLabels();
+        lastLabelKey = labelKey;
+        lastLaneKey = laneKey;
+      }
 
       if (lastNow == null) lastNow = nowSec;
       let dt = Math.max(0, nowSec - lastNow);
@@ -175,6 +203,7 @@ export function LiveRhCWaves({
       const cursorCol = reduce ? cols - 1 : Math.max(0, written - 1) % cols;
       const sweep = reduce ? 0.92 : cursorCol / Math.max(1, cols - 1);
       const gapCols = Math.max(2, Math.round(SWEEP_GAP * cols));
+      const maxDeltaSec = (SWEEP_WINDOW_SEC / Math.max(1, cols)) * 1.6;
 
       const pressureLanes = lanes.filter((id): id is PacChannel => id !== "ecg");
       const shared = pressureLanes.length > 1;
@@ -252,37 +281,33 @@ export function LiveRhCWaves({
         g.stroke();
         g.restore();
 
-        if (marksRef.current && !isEcg && lastSample && history.length > 12) {
-          const marks = marksForSampleWindow(history, lane, c);
-          g.fillStyle = theme === "cath" ? "#8b97a8" : "#8b97a8";
+        if (marksRef.current && !isEcg) {
+          labelsByLane[lane] = refreshLaneLabels({
+            existing: labelsByLane[lane],
+            lane,
+            ctx: c,
+            samplesByCol,
+            colTimes,
+            filled,
+            cursorCol,
+            cols,
+            gapCols,
+            width: w,
+            minSpacingPx: 22 * scale,
+            maxDeltaSec,
+            reduceMotion: reduce,
+          });
+          g.fillStyle = "#8b97a8";
           g.font = `${Math.max(10, 11 * scale)}px IBM Plex Mono, monospace`;
           g.textAlign = "center";
-          const entries: [string, number | undefined, "peak" | "trough"][] = [
-            ["a", marks.a, "peak"],
-            ["x", marks.x, "trough"],
-            ["v", marks.v, "peak"],
-            [c.tamponade ? "y∅" : "y", marks.y, "trough"],
-            ["sys", marks.sys, "peak"],
-            ["notch", marks.notch, "trough"],
-            ["dias", marks.dias, "trough"],
-            ["EDP", marks.edp, "trough"],
-          ];
-          const placed: number[] = [];
-          for (const [label, tMark, align] of entries) {
-            if (tMark == null) continue;
-            const age = liveT - tMark;
-            if (age < 0 || age > SWEEP_WINDOW_SEC) continue;
-            const xNorm = sweep - age / SWEEP_WINDOW_SEC;
-            const x = (((xNorm % 1) + 1) % 1) * w;
-            if (placed.some((px) => Math.abs(px - x) < 22 * scale)) continue;
-            placed.push(x);
-            const sample = sampleAtTime(c, tMark);
-            const y = toY(channelValue(sample, lane));
+          for (const label of labelsByLane[lane]) {
+            const x = labelX(label.col, cols, w);
+            const y = toY(buf[lane][label.col] ?? 0);
             const ty =
-              align === "peak"
+              label.align === "peak"
                 ? Math.max(y0 + 12 * scale, y - 8 * scale)
                 : Math.min(y1 - 4 * scale, y + 14 * scale);
-            g.fillText(label, x, ty);
+            g.fillText(label.text, x, ty);
           }
           g.textAlign = "left";
         }

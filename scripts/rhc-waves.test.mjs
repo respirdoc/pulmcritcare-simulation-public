@@ -6,10 +6,20 @@ import {
   demoCtx,
   kindOf,
   pcwpDelaySec,
+  sampleAtTime,
   sampleWindow,
   waveCtxFromState,
 } from "../src/lib/rhc/waves.ts";
 import { inEraseGap, sweepAgeSec } from "../src/lib/rhc/sweep.ts";
+import {
+  dropClearedLabels,
+  labelSurvivesSweep,
+  labelX,
+  nearestColForTime,
+  refreshLaneLabels,
+  stampMarksAtColumns,
+  visibleSweepSamples,
+} from "../src/lib/rhc/labels.ts";
 
 function peakTime(samples, key, t0, t1) {
   const win = samples.filter((s) => s.t >= t0 && s.t <= t1);
@@ -209,3 +219,263 @@ test("sweep age is zero at the cursor and a full window just ahead of it", () =>
   assert.equal(inEraseGap(9, 10, 100, 3), false);
   assert.equal(inEraseGap(1, 99, 100, 3), true);
 });
+
+function fillSweep(ctx, cols, liveT, windowSec = 8) {
+  const filled = new Uint8Array(cols);
+  const colTimes = new Float64Array(cols);
+  const samplesByCol = Array.from({ length: cols }, () => null);
+  for (let i = 0; i < cols; i++) {
+    const t = liveT - ((cols - 1 - i) / cols) * windowSec;
+    const sample = sampleAtTime(ctx, t);
+    filled[i] = 1;
+    colTimes[i] = sample.t;
+    samplesByCol[i] = sample;
+  }
+  return { filled, colTimes, samplesByCol, cursorCol: cols - 1 };
+}
+
+test("wave label x is a function of sweep column, not the live cursor", () => {
+  const cols = 200;
+  const width = 800;
+  const col = 47;
+  const x = labelX(col, cols, width);
+  assert.equal(x, (col / (cols - 1)) * width);
+  assert.equal(labelX(col, cols, width), x);
+});
+
+test("nearestColForTime finds the stationary column that holds a mark", () => {
+  const ctx = demoCtx("normal");
+  const cols = 240;
+  const liveT = 6;
+  const sweep = fillSweep(ctx, cols, liveT);
+  const target = sweep.samplesByCol[80];
+  assert.ok(target);
+  const col = nearestColForTime(sweep.colTimes, sweep.filled, cols, target.t, 0.05);
+  assert.equal(col, 80);
+});
+
+test("erase gap clears a stamped label and wrap-around is included", () => {
+  const cols = 100;
+  const gapCols = 3;
+  const filled = new Uint8Array(cols).fill(1);
+  const colTimes = Float64Array.from({ length: cols }, (_, i) => i * 0.08);
+  const label = { lane: "ra", text: "a", col: 12, t: colTimes[12], align: "peak" };
+
+  assert.equal(
+    labelSurvivesSweep({
+      col: 12,
+      t: label.t,
+      colTimes,
+      filled,
+      cursorCol: 10,
+      cols,
+      gapCols,
+    }),
+    false,
+  );
+  assert.equal(
+    dropClearedLabels([label], {
+      colTimes,
+      filled,
+      cursorCol: 10,
+      cols,
+      gapCols,
+    }).length,
+    0,
+  );
+
+  const wrapped = { lane: "pa", text: "sys", col: 1, t: colTimes[1], align: "peak" };
+  assert.equal(
+    labelSurvivesSweep({
+      col: 1,
+      t: wrapped.t,
+      colTimes,
+      filled,
+      cursorCol: 99,
+      cols,
+      gapCols,
+    }),
+    false,
+  );
+  assert.equal(
+    labelSurvivesSweep({
+      col: 40,
+      t: colTimes[40],
+      colTimes,
+      filled,
+      cursorCol: 10,
+      cols,
+      gapCols,
+    }),
+    true,
+  );
+
+  colTimes[40] = 99;
+  assert.equal(
+    labelSurvivesSweep({
+      col: 40,
+      t: 3.2,
+      colTimes,
+      filled,
+      cursorCol: 10,
+      cols,
+      gapCols,
+    }),
+    false,
+  );
+});
+
+test("stationary labels keep the same columns while the sweep cursor advances", () => {
+  const ctx = demoCtx("normal");
+  const cols = 320;
+  const width = 960;
+  const gapCols = 8;
+  let liveT = 7.5;
+  const sweep = fillSweep(ctx, cols, liveT);
+  const opts = {
+    lane: "ra",
+    ctx,
+    samplesByCol: sweep.samplesByCol,
+    colTimes: sweep.colTimes,
+    filled: sweep.filled,
+    cols,
+    gapCols,
+    width,
+    minSpacingPx: 22,
+    maxDeltaSec: 0.05,
+  };
+
+  let labels = refreshLaneLabels({
+    ...opts,
+    existing: [],
+    cursorCol: sweep.cursorCol,
+  });
+  assert.ok(labels.length >= 2, `expected RA labels, got ${labels.map((l) => l.text).join(",")}`);
+  const frozen = labels.map((l) => ({ text: l.text, col: l.col, t: l.t, x: labelX(l.col, cols, width) }));
+
+  for (let step = 1; step <= 18; step++) {
+    const cursorCol = (sweep.cursorCol + step) % cols;
+    liveT += 8 / cols;
+    const t = liveT;
+    const sample = sampleAtTime(ctx, t);
+    sweep.filled[cursorCol] = 1;
+    sweep.colTimes[cursorCol] = sample.t;
+    sweep.samplesByCol[cursorCol] = sample;
+    labels = refreshLaneLabels({
+      ...opts,
+      existing: labels,
+      cursorCol,
+    });
+    assert.equal(labels.length, frozen.length, `label count changed at step ${step}`);
+    for (let i = 0; i < frozen.length; i++) {
+      assert.equal(labels[i].text, frozen[i].text);
+      assert.equal(labels[i].col, frozen[i].col, `${frozen[i].text} drifted`);
+      assert.equal(labelX(labels[i].col, cols, width), frozen[i].x);
+    }
+  }
+});
+
+test("labels restamp on a new cycle after the erase gap clears the old marks", () => {
+  const ctx = demoCtx("normal");
+  const cols = 320;
+  const width = 960;
+  const gapCols = 8;
+  const liveT = 7.5;
+  const sweep = fillSweep(ctx, cols, liveT);
+  const base = {
+    lane: "ra",
+    ctx,
+    samplesByCol: sweep.samplesByCol,
+    colTimes: sweep.colTimes,
+    filled: sweep.filled,
+    cols,
+    gapCols,
+    width,
+    minSpacingPx: 22,
+    maxDeltaSec: 0.05,
+  };
+  let labels = refreshLaneLabels({ ...base, existing: [], cursorCol: cols - 1 });
+  assert.ok(labels.length >= 2);
+  const firstIds = new Set(labels.map((l) => `${l.text}:${l.col}:${l.t}`));
+  const firstCols = labels.map((l) => l.col);
+
+  let cursorCol = cols - 1;
+  let t = liveT;
+  let cleared = false;
+  for (let step = 0; step < cols + gapCols + 4; step++) {
+    cursorCol = (cursorCol + 1) % cols;
+    t += 8 / cols;
+    const sample = sampleAtTime(ctx, t);
+    sweep.filled[cursorCol] = 1;
+    sweep.colTimes[cursorCol] = sample.t;
+    sweep.samplesByCol[cursorCol] = sample;
+    labels = refreshLaneLabels({ ...base, existing: labels, cursorCol });
+    const stillOriginal = labels.some((l) => firstIds.has(`${l.text}:${l.col}:${l.t}`));
+    if (!stillOriginal) {
+      cleared = true;
+      break;
+    }
+    const gapHit = firstCols.some((col) => inEraseGap(col, cursorCol, cols, gapCols));
+    if (!gapHit) {
+      assert.equal(stillOriginal, true, "original labels should stay until the erase gap");
+    }
+  }
+  assert.equal(cleared, true, "erase gap should clear the original cycle labels");
+  assert.ok(labels.length >= 2, "a later cycle should be labeled after the erase");
+  assert.equal(
+    labels.some((l) => firstIds.has(`${l.text}:${l.col}:${l.t}`)),
+    false,
+  );
+});
+
+test("visible sweep samples stay in time order across wrap-around", () => {
+  const ctx = demoCtx("normal");
+  const cols = 50;
+  const gapCols = 3;
+  const cursorCol = 10;
+  const filled = new Uint8Array(cols).fill(1);
+  const samplesByCol = Array.from({ length: cols }, () => null);
+  const oldest = (cursorCol + gapCols + 1) % cols;
+  for (let n = 0; n < cols - gapCols; n++) {
+    const col = (oldest + n) % cols;
+    samplesByCol[col] = sampleAtTime(ctx, n);
+  }
+  const visible = visibleSweepSamples({
+    samplesByCol,
+    filled,
+    cursorCol,
+    cols,
+    gapCols,
+  });
+  assert.equal(visible.length, cols - gapCols);
+  for (let i = 1; i < visible.length; i++) {
+    assert.ok(visible[i].t > visible[i - 1].t, "visible samples should advance in time");
+  }
+  assert.equal(visible[0].t, 0);
+  assert.equal(visible[visible.length - 1].t, cols - gapCols - 1);
+});
+
+test("stampMarksAtColumns skips colliding labels", () => {
+  const ctx = demoCtx("normal");
+  const cols = 100;
+  const filled = new Uint8Array(cols).fill(1);
+  const colTimes = Float64Array.from({ length: cols }, (_, i) => i * 0.08);
+  const labels = stampMarksAtColumns({
+    lane: "ra",
+    marks: { a: colTimes[10], x: colTimes[11], v: colTimes[40] },
+    ctx,
+    colTimes,
+    filled,
+    cursorCol: 90,
+    cols,
+    gapCols: 3,
+    width: 400,
+    minSpacingPx: 22,
+    maxDeltaSec: 0.05,
+  });
+  assert.deepEqual(
+    labels.map((l) => l.text),
+    ["a", "v"],
+  );
+});
+
