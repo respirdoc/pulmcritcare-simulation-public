@@ -61,6 +61,36 @@ function Hub() {
           </p>
         </section>
 
+        <section className="mt-10 rounded-2xl border border-border bg-wash p-6 sm:p-8">
+          <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">
+            Patient Education
+          </p>
+          <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <h2 className="text-2xl font-semibold tracking-tight text-ink">
+                Pictures for clinic conversations
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-muted">
+                Plain-language visuals for patients and families, in the same
+                PulmCritCare style as the ICU simulators below.
+              </p>
+            </div>
+            <Link
+              to="/patient-education"
+              className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-fg hover:bg-primary-700"
+            >
+              Open Patient Education
+            </Link>
+          </div>
+          <Link
+            to="/patient-education/pulmonary-hypertension"
+            className="mt-5 flex min-h-14 items-center justify-between rounded-2xl border border-border bg-white px-4 py-3 text-sm font-semibold text-ink hover:border-primary-200"
+          >
+            Pulmonary Hypertension
+            <span className="font-medium text-primary-700">See the circuit</span>
+          </Link>
+        </section>
+
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {LABS.map((lab) => (
             <li key={lab.to}>

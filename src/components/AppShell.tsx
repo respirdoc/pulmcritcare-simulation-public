@@ -62,6 +62,14 @@ export function AppShell({
           {l.label}
         </Link>
       ))}
+      {simulator ? null : (
+        <Link
+          to="/patient-education"
+          className="inline-flex h-9 shrink-0 items-center rounded-full bg-primary-25 px-3 text-sm font-semibold text-primary-700 hover:bg-primary-50 hover:text-primary-800"
+        >
+          Patient Education
+        </Link>
+      )}
     </nav>
   );
 
