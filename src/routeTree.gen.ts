@@ -18,6 +18,8 @@ import { Route as ImpellaIndexRouteImport } from './routes/impella/index'
 import { Route as ImpellaCaseIdRouteImport } from './routes/impella/$caseId'
 import { Route as ImpellaIntroRouteImport } from './routes/impella/intro'
 import { Route as ImpellaPrinciplesRouteImport } from './routes/impella/principles'
+import { Route as PatientEducationIndexRouteImport } from './routes/patient-education/index'
+import { Route as PatientEducationPulmonaryHypertensionRouteImport } from './routes/patient-education/pulmonary-hypertension'
 import { Route as RhcIndexRouteImport } from './routes/rhc/index'
 import { Route as RhcCaseIdRouteImport } from './routes/rhc/$caseId'
 import { Route as RhcPrinciplesRouteImport } from './routes/rhc/principles'
@@ -73,6 +75,17 @@ const ImpellaPrinciplesRoute = ImpellaPrinciplesRouteImport.update({
   path: '/impella/principles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PatientEducationIndexRoute = PatientEducationIndexRouteImport.update({
+  id: '/patient-education/',
+  path: '/patient-education/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PatientEducationPulmonaryHypertensionRoute =
+  PatientEducationPulmonaryHypertensionRouteImport.update({
+    id: '/patient-education/pulmonary-hypertension',
+    path: '/patient-education/pulmonary-hypertension',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const RhcIndexRoute = RhcIndexRouteImport.update({
   id: '/rhc/',
   path: '/rhc/',
@@ -127,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/impella/$caseId': typeof ImpellaCaseIdRoute
   '/impella/intro': typeof ImpellaIntroRoute
   '/impella/principles': typeof ImpellaPrinciplesRoute
+  '/patient-education/pulmonary-hypertension': typeof PatientEducationPulmonaryHypertensionRoute
   '/rhc/$caseId': typeof RhcCaseIdRoute
   '/rhc/principles': typeof RhcPrinciplesRoute
   '/sim/$caseId': typeof SimCaseIdRoute
@@ -135,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/vent/principles': typeof VentPrinciplesRoute
   '/ecmo/': typeof EcmoIndexRoute
   '/impella/': typeof ImpellaIndexRoute
+  '/patient-education/': typeof PatientEducationIndexRoute
   '/rhc/': typeof RhcIndexRoute
   '/vent/': typeof VentIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -147,6 +162,7 @@ export interface FileRoutesByTo {
   '/impella/$caseId': typeof ImpellaCaseIdRoute
   '/impella/intro': typeof ImpellaIntroRoute
   '/impella/principles': typeof ImpellaPrinciplesRoute
+  '/patient-education/pulmonary-hypertension': typeof PatientEducationPulmonaryHypertensionRoute
   '/rhc/$caseId': typeof RhcCaseIdRoute
   '/rhc/principles': typeof RhcPrinciplesRoute
   '/sim/$caseId': typeof SimCaseIdRoute
@@ -155,6 +171,7 @@ export interface FileRoutesByTo {
   '/vent/principles': typeof VentPrinciplesRoute
   '/ecmo': typeof EcmoIndexRoute
   '/impella': typeof ImpellaIndexRoute
+  '/patient-education': typeof PatientEducationIndexRoute
   '/rhc': typeof RhcIndexRoute
   '/vent': typeof VentIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -168,6 +185,7 @@ export interface FileRoutesById {
   '/impella/$caseId': typeof ImpellaCaseIdRoute
   '/impella/intro': typeof ImpellaIntroRoute
   '/impella/principles': typeof ImpellaPrinciplesRoute
+  '/patient-education/pulmonary-hypertension': typeof PatientEducationPulmonaryHypertensionRoute
   '/rhc/$caseId': typeof RhcCaseIdRoute
   '/rhc/principles': typeof RhcPrinciplesRoute
   '/sim/$caseId': typeof SimCaseIdRoute
@@ -176,6 +194,7 @@ export interface FileRoutesById {
   '/vent/principles': typeof VentPrinciplesRoute
   '/ecmo/': typeof EcmoIndexRoute
   '/impella/': typeof ImpellaIndexRoute
+  '/patient-education/': typeof PatientEducationIndexRoute
   '/rhc/': typeof RhcIndexRoute
   '/vent/': typeof VentIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -190,6 +209,7 @@ export interface FileRouteTypes {
     | '/impella/$caseId'
     | '/impella/intro'
     | '/impella/principles'
+    | '/patient-education/pulmonary-hypertension'
     | '/rhc/$caseId'
     | '/rhc/principles'
     | '/sim/$caseId'
@@ -198,6 +218,7 @@ export interface FileRouteTypes {
     | '/vent/principles'
     | '/ecmo/'
     | '/impella/'
+    | '/patient-education/'
     | '/rhc/'
     | '/vent/'
     | '/api/auth/$'
@@ -210,6 +231,7 @@ export interface FileRouteTypes {
     | '/impella/$caseId'
     | '/impella/intro'
     | '/impella/principles'
+    | '/patient-education/pulmonary-hypertension'
     | '/rhc/$caseId'
     | '/rhc/principles'
     | '/sim/$caseId'
@@ -218,6 +240,7 @@ export interface FileRouteTypes {
     | '/vent/principles'
     | '/ecmo'
     | '/impella'
+    | '/patient-education'
     | '/rhc'
     | '/vent'
     | '/api/auth/$'
@@ -230,6 +253,7 @@ export interface FileRouteTypes {
     | '/impella/$caseId'
     | '/impella/intro'
     | '/impella/principles'
+    | '/patient-education/pulmonary-hypertension'
     | '/rhc/$caseId'
     | '/rhc/principles'
     | '/sim/$caseId'
@@ -238,6 +262,7 @@ export interface FileRouteTypes {
     | '/vent/principles'
     | '/ecmo/'
     | '/impella/'
+    | '/patient-education/'
     | '/rhc/'
     | '/vent/'
     | '/api/auth/$'
@@ -251,6 +276,7 @@ export interface RootRouteChildren {
   ImpellaCaseIdRoute: typeof ImpellaCaseIdRoute
   ImpellaIntroRoute: typeof ImpellaIntroRoute
   ImpellaPrinciplesRoute: typeof ImpellaPrinciplesRoute
+  PatientEducationPulmonaryHypertensionRoute: typeof PatientEducationPulmonaryHypertensionRoute
   RhcCaseIdRoute: typeof RhcCaseIdRoute
   RhcPrinciplesRoute: typeof RhcPrinciplesRoute
   SimCaseIdRoute: typeof SimCaseIdRoute
@@ -259,6 +285,7 @@ export interface RootRouteChildren {
   VentPrinciplesRoute: typeof VentPrinciplesRoute
   EcmoIndexRoute: typeof EcmoIndexRoute
   ImpellaIndexRoute: typeof ImpellaIndexRoute
+  PatientEducationIndexRoute: typeof PatientEducationIndexRoute
   RhcIndexRoute: typeof RhcIndexRoute
   VentIndexRoute: typeof VentIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -327,6 +354,20 @@ declare module '@tanstack/react-router' {
       path: '/impella/principles'
       fullPath: '/impella/principles'
       preLoaderRoute: typeof ImpellaPrinciplesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/patient-education/': {
+      id: '/patient-education/'
+      path: '/patient-education'
+      fullPath: '/patient-education/'
+      preLoaderRoute: typeof PatientEducationIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/patient-education/pulmonary-hypertension': {
+      id: '/patient-education/pulmonary-hypertension'
+      path: '/patient-education/pulmonary-hypertension'
+      fullPath: '/patient-education/pulmonary-hypertension'
+      preLoaderRoute: typeof PatientEducationPulmonaryHypertensionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rhc/': {
@@ -403,6 +444,8 @@ const rootRouteChildren: RootRouteChildren = {
   ImpellaCaseIdRoute: ImpellaCaseIdRoute,
   ImpellaIntroRoute: ImpellaIntroRoute,
   ImpellaPrinciplesRoute: ImpellaPrinciplesRoute,
+  PatientEducationPulmonaryHypertensionRoute:
+    PatientEducationPulmonaryHypertensionRoute,
   RhcCaseIdRoute: RhcCaseIdRoute,
   RhcPrinciplesRoute: RhcPrinciplesRoute,
   SimCaseIdRoute: SimCaseIdRoute,
@@ -411,6 +454,7 @@ const rootRouteChildren: RootRouteChildren = {
   VentPrinciplesRoute: VentPrinciplesRoute,
   EcmoIndexRoute: EcmoIndexRoute,
   ImpellaIndexRoute: ImpellaIndexRoute,
+  PatientEducationIndexRoute: PatientEducationIndexRoute,
   RhcIndexRoute: RhcIndexRoute,
   VentIndexRoute: VentIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
