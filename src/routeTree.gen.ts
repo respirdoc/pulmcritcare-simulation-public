@@ -19,6 +19,7 @@ import { Route as ImpellaCaseIdRouteImport } from './routes/impella/$caseId'
 import { Route as ImpellaIntroRouteImport } from './routes/impella/intro'
 import { Route as ImpellaPrinciplesRouteImport } from './routes/impella/principles'
 import { Route as PatientEducationIndexRouteImport } from './routes/patient-education/index'
+import { Route as PatientEducationDyspneaHyperinflationRouteImport } from './routes/patient-education/dyspnea-hyperinflation'
 import { Route as PatientEducationPulmonaryHypertensionRouteImport } from './routes/patient-education/pulmonary-hypertension'
 import { Route as RhcIndexRouteImport } from './routes/rhc/index'
 import { Route as RhcCaseIdRouteImport } from './routes/rhc/$caseId'
@@ -80,6 +81,12 @@ const PatientEducationIndexRoute = PatientEducationIndexRouteImport.update({
   path: '/patient-education/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PatientEducationDyspneaHyperinflationRoute =
+  PatientEducationDyspneaHyperinflationRouteImport.update({
+    id: '/patient-education/dyspnea-hyperinflation',
+    path: '/patient-education/dyspnea-hyperinflation',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const PatientEducationPulmonaryHypertensionRoute =
   PatientEducationPulmonaryHypertensionRouteImport.update({
     id: '/patient-education/pulmonary-hypertension',
@@ -140,6 +147,7 @@ export interface FileRoutesByFullPath {
   '/impella/$caseId': typeof ImpellaCaseIdRoute
   '/impella/intro': typeof ImpellaIntroRoute
   '/impella/principles': typeof ImpellaPrinciplesRoute
+  '/patient-education/dyspnea-hyperinflation': typeof PatientEducationDyspneaHyperinflationRoute
   '/patient-education/pulmonary-hypertension': typeof PatientEducationPulmonaryHypertensionRoute
   '/rhc/$caseId': typeof RhcCaseIdRoute
   '/rhc/principles': typeof RhcPrinciplesRoute
@@ -162,6 +170,7 @@ export interface FileRoutesByTo {
   '/impella/$caseId': typeof ImpellaCaseIdRoute
   '/impella/intro': typeof ImpellaIntroRoute
   '/impella/principles': typeof ImpellaPrinciplesRoute
+  '/patient-education/dyspnea-hyperinflation': typeof PatientEducationDyspneaHyperinflationRoute
   '/patient-education/pulmonary-hypertension': typeof PatientEducationPulmonaryHypertensionRoute
   '/rhc/$caseId': typeof RhcCaseIdRoute
   '/rhc/principles': typeof RhcPrinciplesRoute
@@ -185,6 +194,7 @@ export interface FileRoutesById {
   '/impella/$caseId': typeof ImpellaCaseIdRoute
   '/impella/intro': typeof ImpellaIntroRoute
   '/impella/principles': typeof ImpellaPrinciplesRoute
+  '/patient-education/dyspnea-hyperinflation': typeof PatientEducationDyspneaHyperinflationRoute
   '/patient-education/pulmonary-hypertension': typeof PatientEducationPulmonaryHypertensionRoute
   '/rhc/$caseId': typeof RhcCaseIdRoute
   '/rhc/principles': typeof RhcPrinciplesRoute
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/impella/$caseId'
     | '/impella/intro'
     | '/impella/principles'
+    | '/patient-education/dyspnea-hyperinflation'
     | '/patient-education/pulmonary-hypertension'
     | '/rhc/$caseId'
     | '/rhc/principles'
@@ -231,6 +242,7 @@ export interface FileRouteTypes {
     | '/impella/$caseId'
     | '/impella/intro'
     | '/impella/principles'
+    | '/patient-education/dyspnea-hyperinflation'
     | '/patient-education/pulmonary-hypertension'
     | '/rhc/$caseId'
     | '/rhc/principles'
@@ -253,6 +265,7 @@ export interface FileRouteTypes {
     | '/impella/$caseId'
     | '/impella/intro'
     | '/impella/principles'
+    | '/patient-education/dyspnea-hyperinflation'
     | '/patient-education/pulmonary-hypertension'
     | '/rhc/$caseId'
     | '/rhc/principles'
@@ -276,6 +289,7 @@ export interface RootRouteChildren {
   ImpellaCaseIdRoute: typeof ImpellaCaseIdRoute
   ImpellaIntroRoute: typeof ImpellaIntroRoute
   ImpellaPrinciplesRoute: typeof ImpellaPrinciplesRoute
+  PatientEducationDyspneaHyperinflationRoute: typeof PatientEducationDyspneaHyperinflationRoute
   PatientEducationPulmonaryHypertensionRoute: typeof PatientEducationPulmonaryHypertensionRoute
   RhcCaseIdRoute: typeof RhcCaseIdRoute
   RhcPrinciplesRoute: typeof RhcPrinciplesRoute
@@ -363,6 +377,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PatientEducationIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/patient-education/dyspnea-hyperinflation': {
+      id: '/patient-education/dyspnea-hyperinflation'
+      path: '/patient-education/dyspnea-hyperinflation'
+      fullPath: '/patient-education/dyspnea-hyperinflation'
+      preLoaderRoute: typeof PatientEducationDyspneaHyperinflationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/patient-education/pulmonary-hypertension': {
       id: '/patient-education/pulmonary-hypertension'
       path: '/patient-education/pulmonary-hypertension'
@@ -444,6 +465,8 @@ const rootRouteChildren: RootRouteChildren = {
   ImpellaCaseIdRoute: ImpellaCaseIdRoute,
   ImpellaIntroRoute: ImpellaIntroRoute,
   ImpellaPrinciplesRoute: ImpellaPrinciplesRoute,
+  PatientEducationDyspneaHyperinflationRoute:
+    PatientEducationDyspneaHyperinflationRoute,
   PatientEducationPulmonaryHypertensionRoute:
     PatientEducationPulmonaryHypertensionRoute,
   RhcCaseIdRoute: RhcCaseIdRoute,

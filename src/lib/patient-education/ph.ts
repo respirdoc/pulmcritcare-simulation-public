@@ -384,4 +384,11 @@ export const EDUCATION_TOPICS = [
     blurb:
       "See how blood moves from the right heart, through the lungs, and into the left heart — and how pre-capillary, post-capillary, and combined PH change that path.",
   },
+  {
+    slug: "dyspnea-hyperinflation",
+    to: "/patient-education/dyspnea-hyperinflation" as const,
+    title: "Dyspnea & Pulmonary Hyperinflation",
+    blurb:
+      "See why shortness of breath worsens with walking or stairs when lungs trap air — and how slowing down with pursed-lip breathing lets that trapped air escape.",
+  },
 ] as const;
