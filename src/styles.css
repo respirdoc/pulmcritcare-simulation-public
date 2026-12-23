@@ -270,6 +270,43 @@
   animation: ph-pressure-pulse 1.6s ease-in-out infinite;
 }
 
+.pace-slider {
+  appearance: none;
+  background: transparent;
+  accent-color: var(--color-primary);
+}
+
+.pace-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-primary-50);
+}
+
+.pace-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -7px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 2px rgb(17 24 39 / 0.18);
+}
+
+.pace-slider::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-primary-50);
+}
+
+.pace-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--color-primary);
+  border: 2px solid #ffffff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

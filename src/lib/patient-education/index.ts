@@ -23,3 +23,26 @@ export {
   type PhClass,
   type PhMode,
 } from "./ph";
+
+export {
+  AIRWAY_COPY,
+  AIRWAY_MODES,
+  BreathEngine,
+  FRC_L,
+  RV_L,
+  SCENARIO_COPY,
+  SCENARIO_IDS,
+  TLC_L,
+  breathingParams,
+  equilibriumEelv,
+  explainBreathing,
+  inspiratoryCapacity,
+  scenarioFromControls,
+  type AirwayMode,
+  type BreathPhase,
+  type BreathSnapshot,
+  type BreathingControls,
+  type BreathingParams,
+  type ScenarioId,
+  type VolumeSample,
+} from "./hyperinflation";

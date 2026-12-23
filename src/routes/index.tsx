@@ -82,13 +82,22 @@ function Hub() {
               Open Patient Education
             </Link>
           </div>
-          <Link
-            to="/patient-education/pulmonary-hypertension"
-            className="mt-5 flex min-h-14 items-center justify-between rounded-2xl border border-border bg-white px-4 py-3 text-sm font-semibold text-ink hover:border-primary-200"
-          >
-            Pulmonary Hypertension
-            <span className="font-medium text-primary-700">See the circuit</span>
-          </Link>
+          <div className="mt-5 grid gap-3">
+            <Link
+              to="/patient-education/pulmonary-hypertension"
+              className="flex min-h-14 items-center justify-between rounded-2xl border border-border bg-white px-4 py-3 text-sm font-semibold text-ink hover:border-primary-200"
+            >
+              Pulmonary Hypertension
+              <span className="font-medium text-primary-700">See the circuit</span>
+            </Link>
+            <Link
+              to="/patient-education/dyspnea-hyperinflation"
+              className="flex min-h-14 items-center justify-between rounded-2xl border border-border bg-white px-4 py-3 text-sm font-semibold text-ink hover:border-primary-200"
+            >
+              Dyspnea & Pulmonary Hyperinflation
+              <span className="font-medium text-primary-700">See air trapping</span>
+            </Link>
+          </div>
         </section>
 
         <ul className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
