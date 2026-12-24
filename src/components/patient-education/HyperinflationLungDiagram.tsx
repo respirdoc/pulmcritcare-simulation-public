@@ -1,20 +1,34 @@
 import { useId } from "react";
-import { TLC_L, type AirwayMode, type BreathSnapshot, type InhalerSupport } from "@/lib/patient-education";
+import {
+  FRC_L,
+  TLC_L,
+  type AirwayMode,
+  type BreathSnapshot,
+  type InhalerSupport,
+} from "@/lib/patient-education";
 
 const FONT = "Epilogue, sans-serif";
 const MONO = "IBM Plex Mono, monospace";
 
-const LEFT_LUNG =
-  "M196 74 C150 68, 108 98, 96 150 C84 206, 78 268, 92 322 C104 364, 138 392, 176 386 C198 382, 214 360, 216 328 C218 286, 214 236, 206 196 C214 168, 214 132, 206 108 C204 90, 202 80, 196 74 Z";
+/** Patient's right lung, drawn on the viewer's left. */
 const RIGHT_LUNG =
-  "M224 74 C270 68, 312 98, 324 150 C336 206, 342 268, 328 322 C316 364, 282 392, 244 386 C222 382, 206 360, 204 328 C202 286, 206 236, 214 196 C206 168, 206 132, 214 108 C216 90, 218 80, 224 74 Z";
+  "M186 92 C186 80, 170 74, 154 80 C128 90, 106 114, 92 150 C76 194, 70 242, 76 292 C82 332, 100 360, 128 372 C150 382, 174 374, 184 352 C190 338, 192 308, 190 274 C188 228, 186 176, 186 132 C186 112, 188 100, 186 92 Z";
 
-const LUNG_TOP = 96;
-const LUNG_BOTTOM = 372;
+/** Patient's left lung, drawn on the viewer's right, with a cardiac notch on the lower medial border. */
+const LEFT_LUNG =
+  "M234 92 C234 80, 250 74, 266 80 C292 90, 314 114, 328 150 C344 194, 350 242, 344 292 C338 332, 320 360, 292 372 C270 382, 246 374, 236 352 C230 338, 228 322, 234 308 C242 294, 256 290, 252 274 C248 258, 234 246, 234 220 C234 176, 232 132, 234 92 Z";
+
+const LUNG_TOP = 77.65;
+const LUNG_BOTTOM = 376.26;
 
 function yForVolume(volumeL: number) {
   const frac = Math.min(1, Math.max(0, volumeL / TLC_L));
   return LUNG_BOTTOM - frac * (LUNG_BOTTOM - LUNG_TOP);
+}
+
+function leftoverLabel(airway: AirwayMode, eelvL: number) {
+  if (airway === "healthy" && eelvL <= FRC_L + 0.12) return "Resting air";
+  return "Trapped air";
 }
 
 export function HyperinflationLungDiagram({
@@ -31,18 +45,21 @@ export function HyperinflationLungDiagram({
   const breathTop = yForVolume(snapshot.volumeL);
   const ceiling = yForVolume(TLC_L);
   const floor = yForVolume(0);
+  const baselineY = yForVolume(FRC_L);
   const flat = snapshot.diaphragmFlatness;
   const inhaleDrop =
     snapshot.phase === "inspire" ? 6 * snapshot.phaseProgress : 6 * (1 - snapshot.phaseProgress);
-  const diaphragmAttachY = 418 + flat * 16 + inhaleDrop;
-  const domeHeight = 22 * (1 - flat);
+  const diaphragmAttachY = 400 + flat * 18 + inhaleDrop;
+  const domeHeight = 30 * (1 - flat);
   const diaphragmPeakY = diaphragmAttachY - domeHeight;
   const open = snapshot.airwayOpen;
   const pinch = airway === "narrowed" && snapshot.phase === "expire" && inhaler === "none";
   const roomH = breathTop - ceiling;
   const breathH = trappedTop - breathTop;
   const trappedH = floor - trappedTop;
-  const roomLabelY = Math.min(breathTop - 6, ceiling + 16);
+  const roomLabelY = Math.min(breathTop - 8, ceiling + 18);
+  const leftover = leftoverLabel(airway, snapshot.eelvL);
+  const showNormalBaseline = snapshot.eelvL > FRC_L + 0.12;
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
@@ -57,53 +74,67 @@ export function HyperinflationLungDiagram({
       <svg
         viewBox="0 0 420 572"
         role="img"
-        aria-label="Animated lungs showing trapped air, a fresh breath, remaining room to inhale, small-airway caliber, and diaphragm shape"
+        aria-label="Animated lungs showing leftover air, a fresh breath, remaining room to inhale, small-airway caliber, and diaphragm shape"
         className="mx-auto h-auto w-full flex-1"
         data-lung-diagram="true"
         data-eelv={snapshot.eelvL.toFixed(2)}
         data-ic={snapshot.icL.toFixed(2)}
+        data-fill={(snapshot.eelvL / TLC_L).toFixed(3)}
         data-flatness={flat.toFixed(2)}
         data-inhaler={inhaler}
         data-airway-open={open.toFixed(2)}
+        data-leftover-label={leftover}
         data-dome-peak={diaphragmPeakY.toFixed(1)}
         data-dome-attach={diaphragmAttachY.toFixed(1)}
       >
-        <title>Lungs filling and emptying with trapped air, tidal breath, and breathing room</title>
+        <title>Lungs filling and emptying with leftover air, tidal breath, and breathing room</title>
         <rect x="0" y="0" width="420" height="572" fill="#f8fafb" />
 
-        <text x="210" y="26" textAnchor="middle" fill="#357a94" fontFamily={FONT} fontSize="13" fontWeight="700">
+        <text x="210" y="24" textAnchor="middle" fill="#357a94" fontFamily={FONT} fontSize="13" fontWeight="700">
           Full lung ceiling
         </text>
-        <text x="210" y="42" textAnchor="middle" fill="#6b7280" fontFamily={MONO} fontSize="10">
+        <text x="210" y="40" textAnchor="middle" fill="#6b7280" fontFamily={MONO} fontSize="10">
           TLC
         </text>
 
         <defs>
           <clipPath id={clipId}>
-            <path d={LEFT_LUNG} />
             <path d={RIGHT_LUNG} />
+            <path d={LEFT_LUNG} />
           </clipPath>
         </defs>
 
-        <path d={LEFT_LUNG} fill="#eef6f9" stroke="#8fc5d8" strokeWidth="2.2" />
         <path d={RIGHT_LUNG} fill="#eef6f9" stroke="#8fc5d8" strokeWidth="2.2" />
+        <path d={LEFT_LUNG} fill="#eef6f9" stroke="#8fc5d8" strokeWidth="2.2" />
 
         <g clipPath={`url(#${clipId})`}>
-          <rect x="70" y={trappedTop} width="280" height={Math.max(0, trappedH)} fill="#f3e0c4" />
+          <rect x="60" y={trappedTop} width="300" height={Math.max(0, trappedH)} fill="#f3e0c4" />
           <rect
-            x="70"
+            x="60"
             y={Math.min(breathTop, trappedTop)}
-            width="280"
-            height={Math.max(2, breathH)}
+            width="300"
+            height={Math.max(0, breathH)}
             fill="#4396b5"
             opacity="0.9"
           />
-          <rect x="70" y={ceiling} width="280" height={Math.max(0, roomH)} fill="#eef6f9" />
-          <line x1="86" y1={ceiling} x2="334" y2={ceiling} stroke="#357a94" strokeDasharray="5 4" strokeWidth="1.4" />
+          <rect x="60" y={ceiling} width="300" height={Math.max(0, roomH)} fill="#eef6f9" />
+          <BronchialTree />
+          <line x1="78" y1={ceiling} x2="342" y2={ceiling} stroke="#357a94" strokeDasharray="5 4" strokeWidth="1.4" />
+          {showNormalBaseline ? (
+            <line
+              x1="78"
+              y1={baselineY}
+              x2="342"
+              y2={baselineY}
+              stroke="#8aa4b0"
+              strokeDasharray="3 4"
+              strokeWidth="1.2"
+            />
+          ) : null}
           <line
-            x1="86"
+            x1="78"
             y1={trappedTop}
-            x2="334"
+            x2="342"
             y2={trappedTop}
             stroke="#b45309"
             strokeDasharray="4 4"
@@ -111,69 +142,36 @@ export function HyperinflationLungDiagram({
           />
         </g>
 
-        <path d="M210 48 L210 86" stroke="#7eb4c8" strokeWidth="11" strokeLinecap="round" />
-        <path d="M210 86 C196 104, 176 112, 164 128" fill="none" stroke="#7eb4c8" strokeWidth="7" strokeLinecap="round" />
-        <path d="M210 86 C224 104, 244 112, 256 128" fill="none" stroke="#7eb4c8" strokeWidth="7" strokeLinecap="round" />
-        <path d={LEFT_LUNG} fill="none" stroke="#4396b5" strokeWidth="2.6" />
+        <Trachea />
         <path d={RIGHT_LUNG} fill="none" stroke="#4396b5" strokeWidth="2.6" />
+        <path d={LEFT_LUNG} fill="none" stroke="#4396b5" strokeWidth="2.6" />
 
-        {roomH > 34 ? (
-          <text x="210" y={(ceiling + breathTop) / 2 + 4} textAnchor="middle" fill="#357a94" fontFamily={FONT} fontSize="12" fontWeight="700">
-            Room left to breathe in
-          </text>
+        {showNormalBaseline ? (
+          <HaloLabel x={210} y={baselineY - 10} text="Normal baseline" fill="#5b7380" size={10} />
+        ) : null}
+
+        {roomH > 32 ? (
+          <HaloLabel x={210} y={(ceiling + breathTop) / 2 + 4} text="Room left to breathe in" fill="#357a94" />
         ) : (
           <g data-room-label="almost-none">
-            <rect
-              x="132"
-              y={roomLabelY - 13}
-              width="156"
-              height="20"
-              rx="10"
-              fill="#ffffff"
-              stroke="#b9dce8"
-            />
-            <text
-              x="210"
-              y={roomLabelY + 2}
-              textAnchor="middle"
-              fill="#357a94"
-              fontFamily={FONT}
-              fontSize="11"
-              fontWeight="700"
-            >
-              Almost no room left
-            </text>
+            <HaloLabel x={210} y={roomLabelY} text="Almost no room left" fill="#357a94" size={11} />
           </g>
         )}
-        {breathH > 16 ? (
-          <text
-            x="210"
+        {breathH > 14 ? (
+          <HaloLabel
+            x={210}
             y={(breathTop + trappedTop) / 2 + 4}
-            textAnchor="middle"
-            fill="#ffffff"
-            fontFamily={FONT}
-            fontSize="11"
-            fontWeight="700"
-          >
-            Fresh breath
-          </text>
+            text="Fresh breath"
+            fill="#1f6f8c"
+            size={11}
+          />
         ) : null}
         {trappedH > 40 ? (
-          <text
-            x="210"
-            y={(trappedTop + floor) / 2 + 4}
-            textAnchor="middle"
-            fill="#b45309"
-            fontFamily={FONT}
-            fontSize="12"
-            fontWeight="700"
-          >
-            Trapped air
-          </text>
+          <HaloLabel x={210} y={(trappedTop + floor) / 2 + 4} text={leftover} fill="#b45309" />
         ) : null}
 
         <path
-          d={`M98 ${diaphragmAttachY} Q 210 ${diaphragmPeakY} 322 ${diaphragmAttachY}`}
+          d={`M88 ${diaphragmAttachY} Q 210 ${diaphragmPeakY} 332 ${diaphragmAttachY}`}
           fill="none"
           stroke="#b45309"
           strokeWidth={flat > 0.55 ? 5.5 : 4}
@@ -201,11 +199,65 @@ export function HyperinflationLungDiagram({
         />
       </svg>
       <div className="mt-auto flex flex-wrap gap-3 border-t border-border px-4 py-3 text-xs text-ink-muted">
-        <LegendSwatch className="bg-[#f3e0c4] ring-1 ring-warn/40" label="Trapped air" />
+        <LegendSwatch className="bg-[#f3e0c4] ring-1 ring-warn/40" label={leftover} />
         <LegendSwatch className="bg-primary" label="Fresh breath" />
         <LegendSwatch className="bg-primary-25 ring-1 ring-primary-100" label="Room left to breathe in" />
       </div>
     </div>
+  );
+}
+
+function Trachea() {
+  return (
+    <g>
+      <path d="M210 46 L210 108" stroke="#7eb4c8" strokeWidth="12" strokeLinecap="round" />
+      {[58, 68, 78, 88, 98].map((y) => (
+        <line key={y} x1="204" y1={y} x2="216" y2={y} stroke="#5f9bb0" strokeWidth="1.3" />
+      ))}
+      <path d="M210 108 C198 118, 186 124, 176 136" fill="none" stroke="#7eb4c8" strokeWidth="7" strokeLinecap="round" />
+      <path d="M210 108 C222 118, 234 124, 244 136" fill="none" stroke="#7eb4c8" strokeWidth="7" strokeLinecap="round" />
+    </g>
+  );
+}
+
+function BronchialTree() {
+  return (
+    <g fill="none" stroke="#6aa8bc" strokeLinecap="round" opacity="0.55">
+      <path d="M176 136 C164 148, 150 162, 138 184" strokeWidth="3.2" />
+      <path d="M176 136 C168 154, 164 176, 162 204" strokeWidth="2.6" />
+      <path d="M138 184 C124 196, 114 214, 110 236" strokeWidth="2.1" />
+      <path d="M138 184 C142 204, 140 226, 136 248" strokeWidth="2.1" />
+      <path d="M162 204 C154 222, 150 244, 148 268" strokeWidth="1.8" />
+      <path d="M244 136 C256 148, 270 162, 282 184" strokeWidth="3.2" />
+      <path d="M244 136 C252 154, 256 176, 258 204" strokeWidth="2.6" />
+      <path d="M282 184 C296 196, 306 214, 310 236" strokeWidth="2.1" />
+      <path d="M282 184 C278 204, 280 226, 284 248" strokeWidth="2.1" />
+      <path d="M258 204 C266 222, 270 244, 272 268" strokeWidth="1.8" />
+    </g>
+  );
+}
+
+function HaloLabel({
+  x,
+  y,
+  text,
+  fill,
+  size = 12,
+}: {
+  x: number;
+  y: number;
+  text: string;
+  fill: string;
+  size?: number;
+}) {
+  const width = Math.max(78, text.length * (size * 0.62) + 18);
+  return (
+    <g>
+      <rect x={x - width / 2} y={y - 14} width={width} height="20" rx="10" fill="#ffffff" opacity="0.92" />
+      <text x={x} y={y + 1} textAnchor="middle" fill={fill} fontFamily={FONT} fontSize={size} fontWeight="700">
+        {text}
+      </text>
+    </g>
   );
 }
 
@@ -224,16 +276,15 @@ function AirwayInset({
 }) {
   const wallGap = 8 + open * 16;
   const top = 490;
-  const caption =
-    pinch
-      ? "Pinches on the way out — air leaves slowly"
-      : phase === "inspire"
-        ? "Opens on the way in — air enters easily"
-        : inhaler === "inhaler"
-          ? "Opens wider — leftover air leaves faster"
-          : narrowed
-            ? "Stays open enough for air to leave"
-            : "Stays open — air leaves before the next breath";
+  const caption = pinch
+    ? "Pinches on the way out — air leaves slowly"
+    : phase === "inspire"
+      ? "Opens on the way in — air enters easily"
+      : inhaler === "inhaler"
+        ? "Opens wider — leftover air leaves faster"
+        : narrowed
+          ? "Stays open enough for air to leave"
+          : "Stays open — air leaves before the next breath";
   return (
     <g>
       <rect x="70" y="468" width="280" height="90" rx="16" fill="#ffffff" stroke="#e5e7eb" />

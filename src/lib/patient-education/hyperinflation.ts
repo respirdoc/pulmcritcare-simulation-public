@@ -32,6 +32,8 @@ export type BreathingParams = {
   tTotS: number;
   tauS: number;
   frcL: number;
+  /** Relaxation / emptying floor for this airway state. */
+  floorL: number;
   tlcL: number;
 };
 
@@ -136,16 +138,37 @@ export function normalizeBreathingControls(controls: BreathingControls): Require
   };
 }
 
+function emptyingFloor(controls: Required<BreathingControls>, pace: number) {
+  if (controls.airway !== "narrowed") {
+    // Healthy exertion recruits expiratory muscles, so EELV can settle slightly below resting FRC.
+    return lerp(FRC_L, 2.16, pace);
+  }
+  if (controls.inhaler === "inhaler") return 2.5;
+  return 2.72;
+}
+
+function paceTau(pace: number, rest: number, walk: number, heavy: number) {
+  if (pace <= 0.48) return lerp(rest, walk, pace / 0.48);
+  return lerp(walk, heavy, (pace - 0.48) / 0.52);
+}
+
 function emptyingTau(controls: Required<BreathingControls>, pace: number) {
-  if (controls.airway !== "narrowed") return lerp(0.32, 0.4, pace);
+  if (controls.airway !== "narrowed") return lerp(0.28, 0.2, pace);
 
   if (controls.pursedLip) {
-    if (controls.inhaler === "inhaler") return 0.58;
-    return 1.12;
+    if (controls.inhaler === "inhaler") return 0.68;
+    return 1.18;
   }
 
-  if (controls.inhaler === "inhaler") return lerp(0.68, 0.92, pace);
-  return lerp(1.75, 3.55, pace);
+  // Time constants stay long enough to trap air, but not so long that EELV climbs toward TLC.
+  if (controls.inhaler === "inhaler") return paceTau(pace, 1.62, 1.3, 0.85);
+  return paceTau(pace, 1.84, 1.59, 1.09);
+}
+
+function tidalVolume(controls: Required<BreathingControls>, pace: number) {
+  if (controls.pursedLip) return lerp(0.55, 0.75, pace);
+  if (controls.airway === "healthy") return lerp(0.5, 2.0, pace);
+  return lerp(0.52, 1.42, pace);
 }
 
 export function breathingParams(controls: BreathingControls): BreathingParams {
@@ -158,18 +181,24 @@ export function breathingParams(controls: BreathingControls): BreathingParams {
   const ieExhaleShare = pursed ? 0.74 : lerp(0.64, 0.48, pace);
   const teS = tTotS * ieExhaleShare;
   const tiS = tTotS - teS;
-  const vtL = pursed ? lerp(0.55, 0.75, pace) : lerp(0.5, 1.5, pace);
+  const vtL = tidalVolume(resolved, pace);
   const tauS = emptyingTau(resolved, pace);
+  const floorL = emptyingFloor(resolved, pace);
 
-  return { rr, vtL, tiS, teS, tTotS, tauS, frcL: FRC_L, tlcL: TLC_L };
+  return { rr, vtL, tiS, teS, tTotS, tauS, frcL: FRC_L, floorL, tlcL: TLC_L };
 }
 
 /** Steady leftover volume if every breath keeps the same timing. */
 export function equilibriumEelv(params: BreathingParams, vtL = params.vtL) {
   const emptied = Math.exp(-params.teS / params.tauS);
   const trappedShare = emptied / Math.max(1e-6, 1 - emptied);
-  const raw = params.frcL + vtL * trappedShare;
-  return clamp(raw, params.frcL, params.tlcL - 0.28);
+  const raw = params.floorL + vtL * trappedShare;
+  return clamp(raw, RV_L, params.tlcL - 0.28);
+}
+
+/** 0 = relaxed dome at healthy FRC; 1 = fully flattened near severe hyperinflation. */
+export function diaphragmFlatnessFor(eelvL: number) {
+  return clamp((eelvL - FRC_L) / 2.0, 0, 1);
 }
 
 export function inspiratoryCapacity(eelvL: number, tlcL = TLC_L) {
@@ -204,7 +233,7 @@ export function explainBreathing(controls: BreathingControls, snapshot?: Pick<Br
   }
 
   if (resolved.pace < 0.2) {
-    return "At rest, even narrowed airways usually have enough time to empty. Air leaves before the next breath, the diaphragm stays relaxed, and there is still headroom for a deeper breath.";
+    return "At rest, narrowed airways can leave a little extra leftover air in the lungs. There is usually still enough time to empty most of the breath, the diaphragm stays mostly relaxed, and there is room for a deeper breath.";
   }
 
   if (resolved.pace < 0.75 && !trappedHigh) {
@@ -212,7 +241,7 @@ export function explainBreathing(controls: BreathingControls, snapshot?: Pick<Br
   }
 
   if (ic < 1.15 || resolved.pace >= 0.75) {
-    return "With heavier effort, leftover air stacks higher with each breath. The lungs feel over-full, the diaphragm is pushed down and flattened, and there is almost no room left at the top — it feels hard to get a deep breath.";
+    return "With heavier effort, leftover air stacks higher with each breath. The lungs feel over-full, the diaphragm is pushed down and flattened, and the room left at the top gets tight — it feels hard to get a deep breath.";
   }
 
   return "Leftover air is starting to stay in the lungs. Each faster breath begins a little higher than the last, so the room left to breathe in is shrinking even though the lungs are getting fuller.";
@@ -288,7 +317,7 @@ export class BreathEngine {
       : clamp((this.cycleS - tiS) / Math.max(tTotS - tiS, 1e-6), 0, 1);
     const icL = inspiratoryCapacity(this.eelvL, tlcL);
     const trappedRiseL = Math.max(0, this.eelvL - FRC_L);
-    const hyper = clamp(trappedRiseL / (tlcL - FRC_L - 0.3), 0, 1);
+    const hyper = diaphragmFlatnessFor(this.eelvL);
     const airwayOpen = this.airwayOpen(inspiring, phaseProgress);
 
     return {
@@ -363,8 +392,8 @@ export class BreathEngine {
     } else {
       const teElapsed = this.cycleS - this.params.tiS;
       const emptied = Math.exp(-teElapsed / this.params.tauS);
-      this.volumeL = this.params.frcL + (this.endInspL - this.params.frcL) * emptied;
-      this.volumeL = Math.max(this.params.frcL * 0.98, this.volumeL);
+      this.volumeL = this.params.floorL + (this.endInspL - this.params.floorL) * emptied;
+      this.volumeL = Math.max(RV_L, this.volumeL);
     }
   }
 
