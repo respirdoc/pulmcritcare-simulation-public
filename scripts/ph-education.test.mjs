@@ -12,11 +12,14 @@ import {
   PH_MODES,
   CirculationEngine,
   calloutsFor,
+  chamberRemodelFor,
   classifyHemodynamics,
   classifyMode,
   definitionForMode,
   explainCirculation,
   hemodynamicsFor,
+  laneMorphologiesFor,
+  laneMorphology,
   lanesFor,
   pvrFromPressures,
   rvWorkloadFor,
@@ -175,6 +178,93 @@ test("right-heart workload is highest in combined PH and rises with exertion", (
   assert.ok(pre > normal);
   assert.ok(combined > pre);
   assert.ok(combinedExertion > combined);
+});
+
+test("capillary morphology distinguishes open, narrowed, closed, and backed-up lanes", () => {
+  const open = laneMorphology(lanesFor("normal")[0]);
+  const narrowed = laneMorphology(lanesFor("precapillary").find((lane) => lane.state === "narrowed"));
+  const closed = laneMorphology(lanesFor("precapillary").find((lane) => lane.state === "closed"));
+  const backed = laneMorphology(lanesFor("postcapillary")[0]);
+  const combined = laneMorphologiesFor("combined");
+
+  assert.equal(open.kind, "open");
+  assert.ok(Math.abs(open.midLumenWidth - open.lumenWidth) < 0.05);
+  assert.ok(Math.abs(open.midWallThickness - open.wallThickness) < 0.05);
+  assert.ok(open.flowDotRadius > 2.8);
+  assert.equal(open.flowSpeedScale, 1);
+
+  assert.equal(narrowed?.kind, "narrowed");
+  assert.ok(narrowed.midWallThickness > narrowed.wallThickness + 1.5);
+  assert.ok(narrowed.midLumenWidth < narrowed.lumenWidth - 2);
+  assert.ok(narrowed.midLumenWidth < open.midLumenWidth - 3);
+  assert.ok(narrowed.flowDotRadius < open.flowDotRadius);
+  assert.ok(narrowed.flowSpeedScale < open.flowSpeedScale);
+
+  assert.equal(closed?.kind, "closed");
+  assert.ok(closed.midWallThickness > closed.wallThickness + 2);
+  assert.ok(closed.midLumenWidth < 1);
+  assert.equal(closed.flowDotRadius, 0);
+  assert.equal(closed.flowSpeedScale, 0);
+
+  assert.equal(backed.kind, "backed-up");
+  assert.ok(backed.lumenWidth > open.lumenWidth);
+  assert.ok(backed.midLumenWidth > open.midLumenWidth);
+  assert.ok(backed.distension > 0.5);
+  assert.ok(backed.flowSpeedScale < open.flowSpeedScale);
+  assert.ok(backed.midLumenWidth > narrowed.midLumenWidth + 4);
+
+  assert.ok(combined.some((lane) => lane.kind === "narrowed" || lane.kind === "closed"));
+  assert.ok(combined.some((lane) => lane.kind === "backed-up" || lane.distension > 0.5));
+});
+
+test("chamber remodeling enlarges the strained chambers and squeezes the LV in pre-capillary PH", () => {
+  const normal = chamberRemodelFor("normal", 0);
+  const pre = chamberRemodelFor("precapillary", 0);
+  const post = chamberRemodelFor("postcapillary", 0);
+  const combined = chamberRemodelFor("combined", 0);
+  const preExertion = chamberRemodelFor("precapillary", 1);
+  const postExertion = chamberRemodelFor("postcapillary", 1);
+
+  assert.equal(normal.cue, "Chambers balanced");
+  assert.ok(Math.abs(normal.ra.scale - 1) < 0.01);
+  assert.ok(Math.abs(normal.rv.scale - 1) < 0.01);
+  assert.ok(Math.abs(normal.la.scale - 1) < 0.01);
+  assert.ok(Math.abs(normal.lv.scale - 1) < 0.01);
+  assert.equal(normal.septumBow, 0);
+
+  assert.equal(pre.cue, "RV enlarged · LV squeezed");
+  assert.ok(pre.rv.scale > normal.rv.scale + 0.2);
+  assert.ok(pre.ra.scale > normal.ra.scale);
+  assert.ok(pre.rv.wall > normal.rv.wall + 1);
+  assert.ok(pre.lv.scale < 0.85);
+  assert.ok(pre.la.scale <= 1);
+  assert.ok(pre.septumBow > 10);
+
+  assert.equal(post.cue, "LA enlarged · left side stiff");
+  assert.ok(post.la.scale > normal.la.scale + 0.25);
+  assert.ok(post.lv.wall > normal.lv.wall + 0.8);
+  assert.ok(post.rv.scale > normal.rv.scale);
+  assert.ok(post.la.scale > post.rv.scale);
+
+  assert.equal(combined.cue, "RV & LA enlarged");
+  assert.ok(combined.rv.scale > 1.2);
+  assert.ok(combined.la.scale > 1.2);
+  assert.ok(combined.ra.scale > normal.ra.scale);
+  assert.ok(combined.rv.wall > normal.rv.wall + 1);
+
+  assert.ok(preExertion.rv.scale > pre.rv.scale);
+  assert.ok(preExertion.lv.scale < pre.lv.scale);
+  assert.ok(preExertion.septumBow > pre.septumBow);
+  assert.ok(postExertion.la.scale > post.la.scale);
+
+  const snapshot = new CirculationEngine({ mode: "precapillary", demand: 0 }).snapshot();
+  assert.equal(snapshot.chamberRemodel.cue, pre.cue);
+  assert.equal(snapshot.laneMorphologies.length, LANE_COUNT);
+  assert.ok(snapshot.laneMorphologies.some((lane) => lane.kind === "narrowed"));
+  assert.match(calloutsFor({ mode: "precapillary", demand: 0 }, snapshot).heart, /enlarges|squeezes/i);
+  assert.match(calloutsFor({ mode: "postcapillary", demand: 0 }).heart, /left atrium enlarges/i);
+  assert.match(calloutsFor({ mode: "combined", demand: 0 }).heart, /both enlarge/i);
+  assert.match(calloutsFor({ mode: "normal", demand: 0 }).heart, /balanced/i);
 });
 
 test("plain-language explanations and callouts stay patient-facing", () => {

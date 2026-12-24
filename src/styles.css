@@ -256,6 +256,14 @@
   animation: debrief-in 220ms ease-out;
 }
 
+.ph-remodel {
+  transition:
+    fill 420ms ease,
+    stroke 420ms ease,
+    stroke-width 420ms ease,
+    opacity 420ms ease;
+}
+
 .pace-slider {
   appearance: none;
   background: transparent;

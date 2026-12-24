@@ -49,7 +49,7 @@ export function LungVolumeTrace({
           Live lung-volume trace
         </p>
         <p className="mt-1 text-sm text-ink-muted">
-          Each breath is a wave. If the wave cannot fall back to baseline, leftover air stacks up.
+          Each breath is a wave. The space under the full-lung ceiling is the room to breathe.
         </p>
       </div>
       <svg
@@ -105,6 +105,18 @@ export function LungVolumeTrace({
         <text x={PAD.l + 6} y={tlcY - 8} fill="#357a94" fontFamily={FONT} fontSize="11" fontWeight="700">
           Full lung ceiling
         </text>
+        {eelvY - tlcY > 42 ? (
+          <text
+            x={PAD.l + 6}
+            y={(tlcY + eelvY) / 2 + 4}
+            fill="#357a94"
+            fontFamily={FONT}
+            fontSize="11"
+            fontWeight="700"
+          >
+            Room to breathe
+          </text>
+        ) : null}
         <text x={WIDTH - PAD.r - 4} y={tlcY - 8} textAnchor="end" fill="#6b7280" fontFamily={MONO} fontSize="10">
           TLC
         </text>
@@ -149,7 +161,7 @@ export function LungVolumeTrace({
       <div className="mt-auto grid grid-cols-3 gap-2 border-t border-border px-3 py-3 text-xs sm:px-4">
         <TraceStat label="Trapped air" hint="EELV" value={`${snapshot.eelvL.toFixed(1)} L`} />
         <TraceStat label="Fresh breath" hint="VT" value={`${snapshot.vtL.toFixed(1)} L`} />
-        <TraceStat label="Room left" hint="IC" value={`${snapshot.icL.toFixed(1)} L`} />
+        <TraceStat label="Room to breathe" hint="IC" value={`${snapshot.icL.toFixed(1)} L`} />
       </div>
     </div>
   );
@@ -158,7 +170,7 @@ export function LungVolumeTrace({
 function TraceStat({ label, hint, value }: { label: string; hint: string; value: string }) {
   return (
     <div className="min-w-0 rounded-2xl bg-wash px-2 py-2 sm:px-3">
-      <p className="truncate font-semibold text-ink">{label}</p>
+      <p className="font-semibold leading-tight text-ink">{label}</p>
       <p className="font-mono text-sm text-ink">{value}</p>
       <p className="text-2xs uppercase tracking-wider text-subtle">{hint}</p>
     </div>

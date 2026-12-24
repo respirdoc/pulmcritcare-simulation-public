@@ -7,6 +7,9 @@ export const RV_L = 1.2;
 export const AIRWAY_MODES = ["healthy", "narrowed"] as const;
 export type AirwayMode = (typeof AIRWAY_MODES)[number];
 
+export const INHALER_SUPPORTS = ["none", "inhaler"] as const;
+export type InhalerSupport = (typeof INHALER_SUPPORTS)[number];
+
 export const SCENARIO_IDS = ["rest", "walking", "heavy", "recovery"] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -17,6 +20,8 @@ export type BreathingControls = {
   /** 0 = sitting quietly, 1 = heavy exertion. */
   pace: number;
   pursedLip: boolean;
+  /** Bronchodilator support. Ignored on healthy airways; defaults to none. */
+  inhaler?: InhalerSupport;
 };
 
 export type BreathingParams = {
@@ -93,6 +98,17 @@ export const AIRWAY_COPY: Record<AirwayMode, { label: string; hint: string }> = 
   },
 };
 
+export const INHALER_COPY: Record<InhalerSupport, { label: string; hint: string }> = {
+  none: {
+    label: "No inhaler",
+    hint: "Narrowed small airways stay tight, so leftover air can stack up when breathing speeds up.",
+  },
+  inhaler: {
+    label: "Inhaler",
+    hint: "An inhaler relaxes and opens tight small airways so air can leave faster and less leftover air stacks up.",
+  },
+};
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
@@ -106,10 +122,36 @@ function easeInOut(t: number) {
   return x * x * (3 - 2 * x);
 }
 
+export function resolvedInhaler(controls: BreathingControls): InhalerSupport {
+  if (controls.airway !== "narrowed") return "none";
+  return controls.inhaler ?? "none";
+}
+
+export function normalizeBreathingControls(controls: BreathingControls): Required<BreathingControls> {
+  return {
+    airway: controls.airway,
+    pace: clamp(controls.pace, 0, 1),
+    pursedLip: controls.pursedLip,
+    inhaler: resolvedInhaler(controls),
+  };
+}
+
+function emptyingTau(controls: Required<BreathingControls>, pace: number) {
+  if (controls.airway !== "narrowed") return lerp(0.32, 0.4, pace);
+
+  if (controls.pursedLip) {
+    if (controls.inhaler === "inhaler") return 0.58;
+    return 1.12;
+  }
+
+  if (controls.inhaler === "inhaler") return lerp(0.68, 0.92, pace);
+  return lerp(1.75, 3.55, pace);
+}
+
 export function breathingParams(controls: BreathingControls): BreathingParams {
-  const pace = clamp(controls.pace, 0, 1);
-  const pursed = controls.pursedLip;
-  const narrowed = controls.airway === "narrowed";
+  const resolved = normalizeBreathingControls(controls);
+  const pace = resolved.pace;
+  const pursed = resolved.pursedLip;
 
   const rr = pursed ? lerp(11, 14, pace) : lerp(13, 34, pace);
   const tTotS = 60 / rr;
@@ -117,11 +159,7 @@ export function breathingParams(controls: BreathingControls): BreathingParams {
   const teS = tTotS * ieExhaleShare;
   const tiS = tTotS - teS;
   const vtL = pursed ? lerp(0.55, 0.75, pace) : lerp(0.5, 1.5, pace);
-
-  let tauS: number;
-  if (!narrowed) tauS = lerp(0.32, 0.4, pace);
-  else if (pursed) tauS = 1.12;
-  else tauS = lerp(1.75, 3.55, pace);
+  const tauS = emptyingTau(resolved, pace);
 
   return { rr, vtL, tiS, teS, tTotS, tauS, frcL: FRC_L, tlcL: TLC_L };
 }
@@ -139,33 +177,66 @@ export function inspiratoryCapacity(eelvL: number, tlcL = TLC_L) {
 }
 
 export function explainBreathing(controls: BreathingControls, snapshot?: Pick<BreathSnapshot, "eelvL" | "icL">) {
-  const ic = snapshot?.icL ?? inspiratoryCapacity(equilibriumEelv(breathingParams(controls)));
+  const resolved = normalizeBreathingControls(controls);
+  const ic = snapshot?.icL ?? inspiratoryCapacity(equilibriumEelv(breathingParams(resolved)));
   const trappedHigh = (snapshot?.eelvL ?? FRC_L) > FRC_L + 0.7;
 
-  if (controls.pursedLip) {
+  if (resolved.pursedLip && resolved.inhaler === "inhaler") {
+    return "An inhaler plus slow pursed-lip breathing work together. Small airways stay more open, each breath has more time to empty, trapped air falls, and the most room to breathe comes back.";
+  }
+
+  if (resolved.pursedLip) {
     return "Slowing down and breathing out through pursed lips keeps the small airways from pinching shut. Trapped air can leave, the leftover-air line falls, and room for a comfortable breath comes back.";
   }
 
-  if (controls.airway === "healthy") {
-    if (controls.pace < 0.2) {
+  if (resolved.airway === "healthy") {
+    if (resolved.pace < 0.2) {
       return "At rest, air flows in easily and leaves completely before the next breath. The lungs settle to a comfortable baseline, the diaphragm stays gently domed, and there is plenty of room to take a deeper breath.";
     }
     return "Healthy lungs empty quickly. Even when walking or climbing stairs makes breathing faster and deeper, air still leaves before the next breath starts, so the baseline stays low and there is room at the top.";
   }
 
-  if (controls.pace < 0.2) {
+  if (resolved.inhaler === "inhaler") {
+    if (resolved.pace < 0.2) {
+      return "An inhaler relaxes and opens tight small airways. Even at rest, air leaves more easily, leftover air stays closer to a comfortable baseline, and the diaphragm keeps a gentle dome.";
+    }
+    return "With an inhaler, tight small airways open more fully. Air empties faster, the trapped-air baseline drops, the diaphragm recovers more of its dome, and there is wider room to take the next breath even as breathing speeds up.";
+  }
+
+  if (resolved.pace < 0.2) {
     return "At rest, even narrowed airways usually have enough time to empty. Air leaves before the next breath, the diaphragm stays relaxed, and there is still headroom for a deeper breath.";
   }
 
-  if (controls.pace < 0.75 && !trappedHigh) {
+  if (resolved.pace < 0.75 && !trappedHigh) {
     return "When you start walking, breaths get faster and deeper. Narrowed small airways open on the way in, but they pinch on the way out, so the next breath can start before the last one has finished emptying.";
   }
 
-  if (ic < 1.15 || controls.pace >= 0.75) {
+  if (ic < 1.15 || resolved.pace >= 0.75) {
     return "With heavier effort, leftover air stacks higher with each breath. The lungs feel over-full, the diaphragm is pushed down and flattened, and there is almost no room left at the top — it feels hard to get a deep breath.";
   }
 
   return "Leftover air is starting to stay in the lungs. Each faster breath begins a little higher than the last, so the room left to breathe in is shrinking even though the lungs are getting fuller.";
+}
+
+export function summaryForBreathing(
+  controls: BreathingControls,
+  snapshot?: Pick<BreathSnapshot, "eelvL">,
+) {
+  const resolved = normalizeBreathingControls(controls);
+
+  if (resolved.pursedLip && resolved.inhaler === "inhaler") {
+    return "An inhaler keeps airways more open, and pursed-lip breathing gives each breath more time to empty. Used together, they give the most room to breathe.";
+  }
+
+  if (resolved.inhaler === "inhaler") {
+    return "An inhaler relaxes and opens tight small airways so air can leave faster and less leftover air stacks up when walking or climbing stairs.";
+  }
+
+  if (resolved.airway === "narrowed" && (snapshot?.eelvL ?? FRC_L) > 3.2) {
+    return "The lungs are fuller than usual, but the extra air is stale leftover air. The useful room is the space still left under the full-lung ceiling.";
+  }
+
+  return "A comfortable breath needs empty space at the top of the lungs and a diaphragm that still has a dome, so it can pull down and draw air in.";
 }
 
 export function scenarioFromControls(controls: BreathingControls): ScenarioId | null {
@@ -185,13 +256,13 @@ export class BreathEngine {
   private volumeL = FRC_L;
   private endInspL = FRC_L + 0.5;
   private params: BreathingParams;
-  private controls: BreathingControls;
+  private controls: Required<BreathingControls>;
   readonly history: VolumeSample[] = [];
   private readonly historyS: number;
 
   constructor(controls: BreathingControls, historyS = 14) {
-    this.controls = { ...controls };
-    this.params = breathingParams(controls);
+    this.controls = normalizeBreathingControls(controls);
+    this.params = breathingParams(this.controls);
     this.historyS = historyS;
     this.eelvL = equilibriumEelv(this.params);
     this.volumeL = this.eelvL;
@@ -201,8 +272,8 @@ export class BreathEngine {
   }
 
   setControls(controls: BreathingControls) {
-    this.controls = { ...controls };
-    this.params = breathingParams(controls);
+    this.controls = normalizeBreathingControls(controls);
+    this.params = breathingParams(this.controls);
   }
 
   getControls() {
@@ -264,8 +335,15 @@ export class BreathEngine {
 
   private airwayOpen(inspiring: boolean, phaseProgress: number) {
     if (this.controls.airway === "healthy") return inspiring ? 1 : 0.92;
-    if (inspiring) return 0.96;
-    if (this.controls.pursedLip) return lerp(0.78, 0.7, phaseProgress);
+    if (inspiring) {
+      if (this.controls.inhaler === "inhaler") return 0.99;
+      return 0.96;
+    }
+    if (this.controls.pursedLip) {
+      if (this.controls.inhaler === "inhaler") return lerp(0.9, 0.84, phaseProgress);
+      return lerp(0.78, 0.7, phaseProgress);
+    }
+    if (this.controls.inhaler === "inhaler") return lerp(0.82, 0.7, phaseProgress);
     return lerp(0.42, 0.22, phaseProgress);
   }
 

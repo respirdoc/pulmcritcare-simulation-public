@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { TLC_L, type AirwayMode, type BreathSnapshot } from "@/lib/patient-education";
+import { TLC_L, type AirwayMode, type BreathSnapshot, type InhalerSupport } from "@/lib/patient-education";
 
 const FONT = "Epilogue, sans-serif";
 const MONO = "IBM Plex Mono, monospace";
@@ -20,9 +20,11 @@ function yForVolume(volumeL: number) {
 export function HyperinflationLungDiagram({
   snapshot,
   airway,
+  inhaler = "none",
 }: {
   snapshot: BreathSnapshot;
   airway: AirwayMode;
+  inhaler?: InhalerSupport;
 }) {
   const clipId = useId();
   const trappedTop = yForVolume(snapshot.eelvL);
@@ -36,7 +38,7 @@ export function HyperinflationLungDiagram({
   const domeHeight = 22 * (1 - flat);
   const diaphragmPeakY = diaphragmAttachY - domeHeight;
   const open = snapshot.airwayOpen;
-  const pinch = airway === "narrowed" && snapshot.phase === "expire";
+  const pinch = airway === "narrowed" && snapshot.phase === "expire" && inhaler === "none";
   const roomH = breathTop - ceiling;
   const breathH = trappedTop - breathTop;
   const trappedH = floor - trappedTop;
@@ -61,6 +63,8 @@ export function HyperinflationLungDiagram({
         data-eelv={snapshot.eelvL.toFixed(2)}
         data-ic={snapshot.icL.toFixed(2)}
         data-flatness={flat.toFixed(2)}
+        data-inhaler={inhaler}
+        data-airway-open={open.toFixed(2)}
         data-dome-peak={diaphragmPeakY.toFixed(1)}
         data-dome-attach={diaphragmAttachY.toFixed(1)}
       >
@@ -188,7 +192,13 @@ export function HyperinflationLungDiagram({
           {flat > 0.55 ? "Diaphragm pushed down and flattened" : "Diaphragm relaxed and domed"}
         </text>
 
-        <AirwayInset open={open} pinch={pinch} phase={snapshot.phase} narrowed={airway === "narrowed"} />
+        <AirwayInset
+          open={open}
+          pinch={pinch}
+          phase={snapshot.phase}
+          narrowed={airway === "narrowed"}
+          inhaler={inhaler}
+        />
       </svg>
       <div className="mt-auto flex flex-wrap gap-3 border-t border-border px-4 py-3 text-xs text-ink-muted">
         <LegendSwatch className="bg-[#f3e0c4] ring-1 ring-warn/40" label="Trapped air" />
@@ -204,14 +214,26 @@ function AirwayInset({
   pinch,
   phase,
   narrowed,
+  inhaler,
 }: {
   open: number;
   pinch: boolean;
   phase: BreathSnapshot["phase"];
   narrowed: boolean;
+  inhaler: InhalerSupport;
 }) {
   const wallGap = 8 + open * 16;
   const top = 490;
+  const caption =
+    pinch
+      ? "Pinches on the way out — air leaves slowly"
+      : phase === "inspire"
+        ? "Opens on the way in — air enters easily"
+        : inhaler === "inhaler"
+          ? "Opens wider — leftover air leaves faster"
+          : narrowed
+            ? "Stays open enough for air to leave"
+            : "Stays open — air leaves before the next breath";
   return (
     <g>
       <rect x="70" y="468" width="280" height="90" rx="16" fill="#ffffff" stroke="#e5e7eb" />
@@ -233,13 +255,7 @@ function AirwayInset({
         strokeLinecap="round"
       />
       <text x="210" y="546" textAnchor="middle" fill="#4b5563" fontFamily={FONT} fontSize="10">
-        {pinch
-          ? "Pinches on the way out — air leaves slowly"
-          : phase === "inspire"
-            ? "Opens on the way in — air enters easily"
-            : narrowed
-              ? "Stays open enough for air to leave"
-              : "Stays open — air leaves before the next breath"}
+        {caption}
       </text>
     </g>
   );
