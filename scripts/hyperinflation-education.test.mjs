@@ -56,7 +56,7 @@ test("four bedside scenarios, two airway modes, and two inhaler supports are def
   assert.equal(RV_L, 1.2);
 });
 
-test("healthy lungs keep a realistic resting FRC and a slightly lower exertional baseline", () => {
+test("healthy lungs keep a realistic resting FRC and recruit ERV plus IRV during exercise", () => {
   const rest = breathingParams({ airway: "healthy", pace: 0, pursedLip: false });
   const walk = breathingParams({ airway: "healthy", pace: 0.48, pursedLip: false });
   const heavy = breathingParams({ airway: "healthy", pace: 1, pursedLip: false });
@@ -67,18 +67,43 @@ test("healthy lungs keep a realistic resting FRC and a slightly lower exertional
 
   assert.ok(Math.abs(restEelv - 2.4) < 0.02, `healthy rest EELV ${restEelv}`);
   assert.ok(Math.abs(rest.vtL - 0.5) < 0.01, `healthy rest VT ${rest.vtL}`);
+  assert.ok(rest.rr >= 11.5 && rest.rr <= 12.5, `healthy rest RR ${rest.rr}`);
   assert.ok(Math.abs(inspiratoryCapacity(restEelv) - 3.6) < 0.02, `healthy rest IC ${inspiratoryCapacity(restEelv)}`);
   assert.ok(Math.abs(restEelv + rest.vtL - 2.9) < 0.03, `healthy rest end-inspiration ${restEelv + rest.vtL}`);
 
-  assert.ok(walkEelv >= 2.1 && walkEelv <= 2.35, `healthy walk EELV ${walkEelv}`);
-  assert.ok(walk.vtL >= 1.2 && walk.vtL <= 2.0, `healthy walk VT ${walk.vtL}`);
-  assert.ok(inspiratoryCapacity(walkEelv) >= 3.65 && inspiratoryCapacity(walkEelv) <= 3.95);
+  assert.ok(walkEelv < FRC_L, `healthy walk EELV ${walkEelv} should dip below resting FRC`);
+  assert.ok(walkEelv >= 1.9 && walkEelv <= 2.0, `healthy walk EELV ${walkEelv}`);
+  assert.ok(walkEelv > RV_L, `healthy walk EELV ${walkEelv} stayed above RV`);
+  assert.ok(walk.vtL >= 1.5 && walk.vtL <= 1.6, `healthy walk VT ${walk.vtL}`);
+  assert.ok(walk.rr >= 17 && walk.rr <= 19, `healthy walk RR ${walk.rr}`);
+  assert.ok(walkEelv + walk.vtL >= 3.4 && walkEelv + walk.vtL <= 3.6, `healthy walk peak ${walkEelv + walk.vtL}`);
+  assert.ok(inspiratoryCapacity(walkEelv) >= 4.0 && inspiratoryCapacity(walkEelv) <= 4.15);
 
-  assert.ok(heavyEelv >= 2.1 && heavyEelv <= 2.3, `healthy heavy EELV ${heavyEelv}`);
-  assert.ok(heavyEelv <= restEelv + 0.05, `healthy heavy EELV ${heavyEelv} vs rest ${restEelv}`);
-  assert.ok(heavy.vtL >= 1.2 && heavy.vtL <= 2.0, `healthy heavy VT ${heavy.vtL}`);
-  assert.ok(inspiratoryCapacity(heavyEelv) >= 3.7 && inspiratoryCapacity(heavyEelv) <= 3.95);
-  assert.ok(heavyEelv > RV_L + 0.6, `healthy heavy EELV ${heavyEelv} stayed above RV`);
+  assert.ok(heavyEelv < FRC_L, `healthy heavy EELV ${heavyEelv} should dip below resting FRC`);
+  assert.ok(heavyEelv >= 1.6 && heavyEelv <= 1.7, `healthy heavy EELV ${heavyEelv}`);
+  assert.ok(heavyEelv > RV_L, `healthy heavy EELV ${heavyEelv} stayed above RV`);
+  assert.ok(heavyEelv < walkEelv - 0.2, `healthy heavy EELV ${heavyEelv} vs walk ${walkEelv}`);
+  assert.ok(heavy.vtL >= 2.6 && heavy.vtL <= 2.8, `healthy heavy VT ${heavy.vtL}`);
+  assert.ok(heavy.rr >= 23 && heavy.rr <= 26, `healthy heavy RR ${heavy.rr}`);
+  assert.ok(heavy.vtL * heavy.rr >= 60 && heavy.vtL * heavy.rr <= 66, `healthy heavy VE ${heavy.vtL * heavy.rr}`);
+  assert.ok(heavyEelv + heavy.vtL >= 4.3 && heavyEelv + heavy.vtL <= 4.5, `healthy heavy peak ${heavyEelv + heavy.vtL}`);
+  assert.ok(heavyEelv + heavy.vtL < TLC_L - 1.4, `healthy heavy peak ${heavyEelv + heavy.vtL} stayed below TLC`);
+  assert.ok(inspiratoryCapacity(heavyEelv) >= 4.3 && inspiratoryCapacity(heavyEelv) <= 4.45);
+  assert.ok(heavyEelv > RV_L + 0.35, `healthy heavy EELV ${heavyEelv} stayed safely above RV`);
+});
+
+test("healthy exertion slider lowers EELV into ERV while tidal volume expands", () => {
+  let previousEelv = FRC_L + 0.01;
+  let previousVt = 0.49;
+  for (const pace of [0, 0.24, 0.48, 0.74, 1]) {
+    const params = breathingParams({ airway: "healthy", pace, pursedLip: false });
+    const eelv = equilibriumEelv(params);
+    assert.ok(eelv <= previousEelv + 1e-6, `healthy EELV rose at pace ${pace}: ${eelv} vs ${previousEelv}`);
+    assert.ok(params.vtL >= previousVt - 1e-6, `healthy VT fell at pace ${pace}: ${params.vtL} vs ${previousVt}`);
+    assert.ok(eelv > RV_L, `healthy EELV ${eelv} crossed RV at pace ${pace}`);
+    previousEelv = eelv;
+    previousVt = params.vtL;
+  }
 });
 
 test("narrowed airways show modest rest hyperinflation and realistic dynamic trapping", () => {
@@ -124,6 +149,7 @@ test("plain-language explanations stay patient-facing", () => {
     { airway: "narrowed", pace: 0.48, pursedLip: false },
     { airway: "narrowed", pace: 1, pursedLip: false },
     { airway: "narrowed", pace: 0.12, pursedLip: true },
+    { airway: "healthy", pace: 0.48, pursedLip: false },
     { airway: "healthy", pace: 1, pursedLip: false },
     { airway: "narrowed", pace: 1, pursedLip: false, inhaler: "inhaler" },
     { airway: "narrowed", pace: 0.48, pursedLip: true, inhaler: "inhaler" },
@@ -231,14 +257,42 @@ test("engine snapshots show wider expiratory opening and lower trapped air with 
 
 test("engine settled volumes match the teaching targets used by the lung fill", () => {
   const healthyRest = settled({ airway: "healthy", pace: 0, pursedLip: false });
+  const healthyWalk = settled({ airway: "healthy", pace: 0.48, pursedLip: false });
+  const healthyHeavy = settled({ airway: "healthy", pace: 1, pursedLip: false });
   const narrowedRest = settled({ airway: "narrowed", pace: 0, pursedLip: false, inhaler: "none" });
   const heavyNone = settled({ airway: "narrowed", pace: 1, pursedLip: false, inhaler: "none" });
   const heavyInhaler = settled({ airway: "narrowed", pace: 1, pursedLip: false, inhaler: "inhaler" });
 
   assert.ok(Math.abs(healthyRest.eelvL / TLC_L - 0.4) < 0.02, `healthy rest fill ${healthyRest.eelvL / TLC_L}`);
+  assert.ok(healthyWalk.eelvL < FRC_L, `healthy walk engine EELV ${healthyWalk.eelvL}`);
+  assert.ok(healthyWalk.eelvL >= 1.9 && healthyWalk.eelvL <= 2.02, `healthy walk engine EELV ${healthyWalk.eelvL}`);
+  assert.ok(healthyWalk.vtL >= 1.5 && healthyWalk.vtL <= 1.6, `healthy walk engine VT ${healthyWalk.vtL}`);
+  assert.ok(healthyHeavy.eelvL < FRC_L, `healthy heavy engine EELV ${healthyHeavy.eelvL}`);
+  assert.ok(healthyHeavy.eelvL > RV_L, `healthy heavy engine EELV ${healthyHeavy.eelvL}`);
+  assert.ok(healthyHeavy.eelvL >= 1.58 && healthyHeavy.eelvL <= 1.72, `healthy heavy engine EELV ${healthyHeavy.eelvL}`);
+  assert.ok(healthyHeavy.vtL >= 2.6 && healthyHeavy.vtL <= 2.8, `healthy heavy engine VT ${healthyHeavy.vtL}`);
+  assert.ok(healthyHeavy.rr >= 23 && healthyHeavy.rr <= 26, `healthy heavy engine RR ${healthyHeavy.rr}`);
+  assert.ok(healthyHeavy.icL >= 4.28 && healthyHeavy.icL <= 4.45, `healthy heavy engine IC ${healthyHeavy.icL}`);
   assert.ok(narrowedRest.eelvL / TLC_L >= 0.46 && narrowedRest.eelvL / TLC_L <= 0.49);
   assert.ok(heavyNone.eelvL / TLC_L >= 0.65 && heavyNone.eelvL / TLC_L <= 0.68);
   assert.ok(heavyInhaler.eelvL / TLC_L >= 0.54 && heavyInhaler.eelvL / TLC_L <= 0.58);
+  assert.ok(heavyNone.eelvL > FRC_L + 1.4, `narrowed heavy EELV ${heavyNone.eelvL} climbed above FRC`);
+  assert.ok(healthyHeavy.eelvL < FRC_L && heavyNone.eelvL > FRC_L, "healthy and narrowed heavy EELV split around FRC");
+});
+
+test("healthy exercise copy describes reserve recruitment in plain language", () => {
+  const walk = explainBreathing({ airway: "healthy", pace: 0.48, pursedLip: false });
+  const heavy = explainBreathing({ airway: "healthy", pace: 1, pursedLip: false });
+  const walkSummary = summaryForBreathing({ airway: "healthy", pace: 0.48, pursedLip: false });
+  const heavySummary = summaryForBreathing({ airway: "healthy", pace: 1, pursedLip: false });
+
+  for (const text of [walk, heavy, walkSummary, heavySummary]) {
+    assert.match(text, /deeper|bigger|reserve|breathing-out|breathing-in/i);
+    assert.doesNotMatch(text, /\bFRC\b|\bRV\b|\bEELV\b|\bERV\b|\bIRV\b/);
+  }
+  assert.match(walk, /walking/i);
+  assert.match(heavy, /heavier|heavy/i);
+  assert.match(heavy, /wide open/i);
 });
 
 function expireOpen(engine) {

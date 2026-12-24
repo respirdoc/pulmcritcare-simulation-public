@@ -30,6 +30,7 @@ export function LungVolumeTrace({
 }) {
   const leftoverLabel = airway === "healthy" && snapshot.eelvL <= FRC_L + 0.12 ? "Resting air" : "Trapped air";
   const baselineLabel = leftoverLabel === "Resting air" ? "Resting baseline" : "Trapped-air baseline";
+  const showNormalBaseline = Math.abs(snapshot.eelvL - FRC_L) > 0.12;
   const now = snapshot.timeS;
   const visible = history.filter((sample) => sample.t >= now - WINDOW_S - 0.05);
   const points = visible
@@ -125,11 +126,30 @@ export function LungVolumeTrace({
           TLC
         </text>
 
-        <line x1={PAD.l} x2={WIDTH - PAD.r} y1={frcY} y2={frcY} stroke="#d6b48a" strokeDasharray="3 4" />
+        <line x1={PAD.l} x2={WIDTH - PAD.r} y1={frcY} y2={frcY} stroke="#8aa4b0" strokeDasharray="3 4" strokeWidth="1.3" />
+        {showNormalBaseline ? (
+          <text
+            x={WIDTH - PAD.r - 4}
+            y={snapshot.eelvL < FRC_L ? frcY - 6 : frcY + 14}
+            textAnchor="end"
+            fill="#5b7380"
+            fontFamily={FONT}
+            fontSize="11"
+            fontWeight="700"
+          >
+            Normal baseline
+          </text>
+        ) : null}
         <line x1={PAD.l} x2={WIDTH - PAD.r} y1={eelvY} y2={eelvY} stroke="#b45309" strokeDasharray="5 4" strokeWidth="1.5" />
         <text
           x={PAD.l + 6}
-          y={eelvY > floorY - 28 ? eelvY - 8 : eelvY + 16}
+          y={
+            snapshot.eelvL < FRC_L - 0.12
+              ? eelvY + 16
+              : eelvY > floorY - 28
+                ? eelvY - 8
+                : eelvY + 16
+          }
           fill="#b45309"
           fontFamily={FONT}
           fontSize="11"
@@ -139,7 +159,13 @@ export function LungVolumeTrace({
         </text>
         <text
           x={WIDTH - PAD.r - 4}
-          y={eelvY > floorY - 28 ? eelvY - 8 : eelvY + 16}
+          y={
+            snapshot.eelvL < FRC_L - 0.12
+              ? eelvY + 16
+              : eelvY > floorY - 28
+                ? eelvY - 8
+                : eelvY + 16
+          }
           textAnchor="end"
           fill="#6b7280"
           fontFamily={MONO}
