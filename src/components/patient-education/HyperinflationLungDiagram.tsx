@@ -59,7 +59,13 @@ export function HyperinflationLungDiagram({
   const trappedH = floor - trappedTop;
   const roomLabelY = Math.min(breathTop - 8, ceiling + 18);
   const leftover = leftoverLabel(airway, snapshot.eelvL);
-  const showNormalBaseline = snapshot.eelvL > FRC_L + 0.12;
+  const showNormalBaseline = Math.abs(snapshot.eelvL - FRC_L) > 0.12;
+  const breathCrossesBaseline =
+    snapshot.eelvL < FRC_L - 0.08 && snapshot.volumeL > FRC_L + 0.08;
+  const freshLabelY = breathCrossesBaseline
+    ? (breathTop + baselineY) / 2 + 4
+    : (breathTop + trappedTop) / 2 + 4;
+  const baselineLabelY = snapshot.eelvL < FRC_L - 0.08 ? baselineY + 16 : baselineY - 10;
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
@@ -147,7 +153,7 @@ export function HyperinflationLungDiagram({
         <path d={LEFT_LUNG} fill="none" stroke="#4396b5" strokeWidth="2.6" />
 
         {showNormalBaseline ? (
-          <HaloLabel x={210} y={baselineY - 10} text="Normal baseline" fill="#5b7380" size={10} />
+          <HaloLabel x={318} y={baselineLabelY} text="Normal baseline" fill="#5b7380" size={10} />
         ) : null}
 
         {roomH > 32 ? (
@@ -159,8 +165,8 @@ export function HyperinflationLungDiagram({
         )}
         {breathH > 14 ? (
           <HaloLabel
-            x={210}
-            y={(breathTop + trappedTop) / 2 + 4}
+            x={breathCrossesBaseline ? 168 : 210}
+            y={freshLabelY}
             text="Fresh breath"
             fill="#1f6f8c"
             size={11}

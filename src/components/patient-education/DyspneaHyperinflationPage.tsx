@@ -115,6 +115,11 @@ export function DyspneaHyperinflationPage() {
         data-pursed={controls.pursedLip ? "true" : "false"}
         data-eelv={snapshot.eelvL.toFixed(2)}
         data-ic={snapshot.icL.toFixed(2)}
+        data-vt={snapshot.vtL.toFixed(2)}
+        data-rr={snapshot.rr.toFixed(1)}
+        data-volume={snapshot.volumeL.toFixed(2)}
+        data-phase={snapshot.phase}
+        data-phase-progress={snapshot.phaseProgress.toFixed(2)}
       >
         <p className="text-sm font-medium uppercase tracking-wide text-primary-700">Patient education</p>
         <h1 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight text-ink sm:text-4xl">

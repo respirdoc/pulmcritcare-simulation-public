@@ -92,7 +92,7 @@ export const SCENARIO_COPY: Record<
 export const AIRWAY_COPY: Record<AirwayMode, { label: string; hint: string }> = {
   healthy: {
     label: "Healthy Lungs",
-    hint: "Air leaves quickly, even when breathing speeds up.",
+    hint: "Air leaves quickly. During exercise, breaths get deeper by using extra breathing-out and breathing-in reserve.",
   },
   narrowed: {
     label: "Airway Narrowing (Air Trapping)",
@@ -138,18 +138,22 @@ export function normalizeBreathingControls(controls: BreathingControls): Require
   };
 }
 
+function paceBlend(pace: number, rest: number, walk: number, heavy: number) {
+  if (pace <= 0.48) return lerp(rest, walk, pace / 0.48);
+  return lerp(walk, heavy, (pace - 0.48) / 0.52);
+}
+
 function emptyingFloor(controls: Required<BreathingControls>, pace: number) {
   if (controls.airway !== "narrowed") {
-    // Healthy exertion recruits expiratory muscles, so EELV can settle slightly below resting FRC.
-    return lerp(FRC_L, 2.16, pace);
+    // Healthy exercise recruits expiratory muscles, so EELV falls below resting FRC into ERV.
+    return paceBlend(pace, FRC_L, 1.95, 1.65);
   }
   if (controls.inhaler === "inhaler") return 2.5;
   return 2.72;
 }
 
 function paceTau(pace: number, rest: number, walk: number, heavy: number) {
-  if (pace <= 0.48) return lerp(rest, walk, pace / 0.48);
-  return lerp(walk, heavy, (pace - 0.48) / 0.52);
+  return paceBlend(pace, rest, walk, heavy);
 }
 
 function emptyingTau(controls: Required<BreathingControls>, pace: number) {
@@ -167,7 +171,7 @@ function emptyingTau(controls: Required<BreathingControls>, pace: number) {
 
 function tidalVolume(controls: Required<BreathingControls>, pace: number) {
   if (controls.pursedLip) return lerp(0.55, 0.75, pace);
-  if (controls.airway === "healthy") return lerp(0.5, 2.0, pace);
+  if (controls.airway === "healthy") return paceBlend(pace, 0.5, 1.55, 2.7);
   return lerp(0.52, 1.42, pace);
 }
 
@@ -176,7 +180,11 @@ export function breathingParams(controls: BreathingControls): BreathingParams {
   const pace = resolved.pace;
   const pursed = resolved.pursedLip;
 
-  const rr = pursed ? lerp(11, 14, pace) : lerp(13, 34, pace);
+  const rr = pursed
+    ? lerp(11, 14, pace)
+    : resolved.airway === "healthy"
+      ? paceBlend(pace, 12, 18, 24)
+      : lerp(13, 34, pace);
   const tTotS = 60 / rr;
   const ieExhaleShare = pursed ? 0.74 : lerp(0.64, 0.48, pace);
   const teS = tTotS * ieExhaleShare;
@@ -222,7 +230,10 @@ export function explainBreathing(controls: BreathingControls, snapshot?: Pick<Br
     if (resolved.pace < 0.2) {
       return "At rest, air flows in easily and leaves completely before the next breath. The lungs settle to a comfortable baseline, the diaphragm stays gently domed, and there is plenty of room to take a deeper breath.";
     }
-    return "Healthy lungs empty quickly. Even when walking or climbing stairs makes breathing faster and deeper, air still leaves before the next breath starts, so the baseline stays low and there is room at the top.";
+    if (resolved.pace < 0.75) {
+      return "When walking, healthy lungs take deeper, faster breaths. Extra air is breathed out below the usual resting level, and a bigger breath is drawn in from the reserve at the top, while the airways stay wide open.";
+    }
+    return "With heavier effort, healthy lungs breathe much deeper and faster. Breathing-out muscles empty extra air below the resting baseline, and breathing-in uses the reserve at the top, so each breath is large while the airways stay wide open.";
   }
 
   if (resolved.inhaler === "inhaler") {
@@ -263,6 +274,10 @@ export function summaryForBreathing(
 
   if (resolved.airway === "narrowed" && (snapshot?.eelvL ?? FRC_L) > 3.2) {
     return "The lungs are fuller than usual, but the extra air is stale leftover air. The useful room is the space still left under the full-lung ceiling.";
+  }
+
+  if (resolved.airway === "healthy" && resolved.pace >= 0.2) {
+    return "Healthy exercise uses both extra breathing-out and breathing-in reserve, so breaths get bigger while leftover air stays low and the airways stay wide open.";
   }
 
   return "A comfortable breath needs empty space at the top of the lungs and a diaphragm that still has a dome, so it can pull down and draw air in.";
