@@ -251,7 +251,7 @@ export function DyspneaHyperinflationPage() {
 
         <section className="mt-6 grid gap-4 lg:grid-cols-2">
           <HyperinflationLungDiagram snapshot={snapshot} airway={controls.airway} inhaler={inhaler} />
-          <LungVolumeTrace history={history} snapshot={snapshot} />
+          <LungVolumeTrace history={history} snapshot={snapshot} airway={controls.airway} />
         </section>
 
         <article className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-sm">

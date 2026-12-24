@@ -1,4 +1,4 @@
-import { FRC_L, TLC_L, type BreathSnapshot, type VolumeSample } from "@/lib/patient-education";
+import { FRC_L, TLC_L, type AirwayMode, type BreathSnapshot, type VolumeSample } from "@/lib/patient-education";
 
 const FONT = "Epilogue, sans-serif";
 const MONO = "IBM Plex Mono, monospace";
@@ -22,10 +22,14 @@ function yForVolume(volumeL: number) {
 export function LungVolumeTrace({
   history,
   snapshot,
+  airway = "narrowed",
 }: {
   history: VolumeSample[];
   snapshot: BreathSnapshot;
+  airway?: AirwayMode;
 }) {
+  const leftoverLabel = airway === "healthy" && snapshot.eelvL <= FRC_L + 0.12 ? "Resting air" : "Trapped air";
+  const baselineLabel = leftoverLabel === "Resting air" ? "Resting baseline" : "Trapped-air baseline";
   const now = snapshot.timeS;
   const visible = history.filter((sample) => sample.t >= now - WINDOW_S - 0.05);
   const points = visible
@@ -131,7 +135,7 @@ export function LungVolumeTrace({
           fontSize="11"
           fontWeight="700"
         >
-          Trapped-air baseline
+          {baselineLabel}
         </text>
         <text
           x={WIDTH - PAD.r - 4}
@@ -159,7 +163,7 @@ export function LungVolumeTrace({
         </text>
       </svg>
       <div className="mt-auto grid grid-cols-3 gap-2 border-t border-border px-3 py-3 text-xs sm:px-4">
-        <TraceStat label="Trapped air" hint="EELV" value={`${snapshot.eelvL.toFixed(1)} L`} />
+        <TraceStat label={leftoverLabel} hint="EELV" value={`${snapshot.eelvL.toFixed(1)} L`} />
         <TraceStat label="Fresh breath" hint="VT" value={`${snapshot.vtL.toFixed(1)} L`} />
         <TraceStat label="Room to breathe" hint="IC" value={`${snapshot.icL.toFixed(1)} L`} />
       </div>

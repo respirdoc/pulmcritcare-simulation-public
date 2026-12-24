@@ -64,6 +64,7 @@ export {
   SCENARIO_IDS,
   TLC_L,
   breathingParams,
+  diaphragmFlatnessFor,
   equilibriumEelv,
   explainBreathing,
   inspiratoryCapacity,
