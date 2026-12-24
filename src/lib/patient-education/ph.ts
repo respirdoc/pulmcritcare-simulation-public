@@ -1,20 +1,14 @@
-/** 2022 ESC/ERS hemodynamic definitions used by the patient-education PH page. */
+/** Teaching model of pulmonary vascular flow lanes for the PH patient-education visual. */
 
 export const PH_MODES = ["normal", "precapillary", "postcapillary", "combined"] as const;
 export type PhMode = (typeof PH_MODES)[number];
 
-export const CIRCUIT_SEGMENTS = [
-  "right-heart",
-  "pulmonary-artery",
-  "lung-arterioles",
-  "lung-capillaries",
-  "pulmonary-veins",
-  "left-heart",
-  "aorta",
-  "body",
-  "vena-cava",
-] as const;
-export type CircuitSegment = (typeof CIRCUIT_SEGMENTS)[number];
+export const FLOW_DEMANDS = ["rest", "exertion"] as const;
+export type FlowDemand = (typeof FLOW_DEMANDS)[number];
+
+export const LANE_COUNT = 5;
+export const LANE_IDS = [0, 1, 2, 3, 4] as const;
+export type LaneId = (typeof LANE_IDS)[number];
 
 export const ESC_ERS_2022 = {
   /** Pulmonary hypertension: resting mPAP above this value (mmHg). */
@@ -34,6 +28,23 @@ export type Hemodynamics = {
 
 export type PhClass = "normal" | "precapillary" | "ipcph" | "cpcph" | "unclassified";
 
+export type LaneState = "open" | "narrowed" | "closed";
+
+export type VesselLane = {
+  id: LaneId;
+  state: LaneState;
+  /** 0 = closed, 1 = fully open. */
+  lumen: number;
+  /** 0 = drained, 1 = fully backed up. */
+  congestion: number;
+};
+
+export type CirculationControls = {
+  mode: PhMode;
+  /** 0 = sitting quietly, 1 = exertion. */
+  demand: number;
+};
+
 export type ModeCopy = {
   id: PhMode;
   label: string;
@@ -45,31 +56,28 @@ export type ModeCopy = {
   classification: PhClass;
 };
 
-export type SegmentVisual = {
+export type PressurePoint = {
+  x: number;
   pressure: number;
-  flow: number;
+  label: string;
 };
 
-export type ModeVisual = {
-  arterioleLumen: number;
-  arterioleWall: number;
-  veinLumen: number;
-  capillaryCongestion: number;
-  rvScale: number;
+export type CirculationSnapshot = {
+  timeS: number;
+  demand: number;
+  mode: PhMode;
+  hemo: Hemodynamics;
+  lanes: VesselLane[];
+  leftExitOpen: number;
   leftHeartStiffness: number;
-  segments: Record<CircuitSegment, SegmentVisual>;
-};
-
-export const SEGMENT_LABELS: Record<CircuitSegment, { title: string; short: string }> = {
-  "right-heart": { title: "Right Heart (RA / RV)", short: "Right Heart" },
-  "pulmonary-artery": { title: "Pulmonary Artery", short: "Pulm. Artery" },
-  "lung-arterioles": { title: "Lung Arterioles (Pre-capillary)", short: "Arterioles" },
-  "lung-capillaries": { title: "Lung Capillaries & Alveoli", short: "Capillaries" },
-  "pulmonary-veins": { title: "Pulmonary Veins (Post-capillary)", short: "Pulm. Veins" },
-  "left-heart": { title: "Left Heart (LA / LV)", short: "Left Heart" },
-  aorta: { title: "Aorta", short: "Aorta" },
-  body: { title: "Body / Systemic Capillaries", short: "Body" },
-  "vena-cava": { title: "Vena Cava", short: "Vena Cava" },
+  rvStrain: number;
+  rvWorkload: number;
+  flowSpeed: number;
+  pulse: number;
+  openLaneCount: number;
+  narrowedLaneCount: number;
+  closedLaneCount: number;
+  profile: PressurePoint[];
 };
 
 export const MODE_HEMODYNAMICS: Record<PhMode, Hemodynamics> = {
@@ -79,16 +87,24 @@ export const MODE_HEMODYNAMICS: Record<PhMode, Hemodynamics> = {
   combined: { mPap: 50, pawp: 24, pvr: 5.8, co: 4.5 },
 };
 
+/** Exertion targets. PVR is derived from (mPAP − PAWP) / CO so the set stays consistent. */
+export const EXERTION_HEMODYNAMICS: Record<PhMode, Hemodynamics> = {
+  normal: { mPap: 18, pawp: 10, pvr: 0.9, co: 8.5 },
+  precapillary: { mPap: 58, pawp: 11, pvr: 9.0, co: 5.2 },
+  postcapillary: { mPap: 40, pawp: 28, pvr: 1.8, co: 6.8 },
+  combined: { mPap: 62, pawp: 30, pvr: 6.4, co: 5.0 },
+};
+
 export const MODE_COPY: Record<PhMode, ModeCopy> = {
   normal: {
     id: "normal",
-    label: "Normal",
+    label: "Normal Circulation",
     shortLabel: "Normal",
     title: "Normal lung circulation",
     summary:
-      "Lung vessels are open and relaxed. Pressure stays low, and both sides of the heart pump smoothly.",
+      "All lung vessel lanes are open. Blood flows smoothly from the right heart through the lungs to the left heart, and pressure stays low.",
     analogy:
-      "Like an open highway: blood moves freely from the right heart, through the lungs, and into the left heart.",
+      "Like open lanes on a highway: every channel is clear, so traffic moves through without backing up.",
     whoHint: "Not pulmonary hypertension",
     classification: "normal",
   },
@@ -98,9 +114,9 @@ export const MODE_COPY: Record<PhMode, ModeCopy> = {
     shortLabel: "Pre-capillary",
     title: "Pre-capillary pulmonary hypertension",
     summary:
-      "The problem starts before the lung capillaries. Lung arterioles narrow and stiffen, so pressure builds in the pulmonary artery and right heart. The left heart stays normal.",
+      "Several pulmonary arterial lanes are narrowed or closed off inside the lungs. The same blood volume squeezes through fewer open lanes, so upstream pressure and right-heart strain rise while the left-heart exit stays open.",
     analogy:
-      "Like highway lanes narrowing before a bridge: traffic piles up on the approach, while the road after the bridge stays clear.",
+      "Like lanes closed off on a highway: traffic piles up on the approach, while the exit ahead stays clear.",
     whoHint: "WHO Groups 1, 3, and 4",
     classification: "precapillary",
   },
@@ -110,9 +126,9 @@ export const MODE_COPY: Record<PhMode, ModeCopy> = {
     shortLabel: "Post-capillary",
     title: "Isolated post-capillary pulmonary hypertension",
     summary:
-      "The backup starts after the lung capillaries, usually from a stiff or weakened left heart (or a valve). Pressure backs up through the pulmonary veins and lung capillaries into the right heart.",
+      "The lung vessel lanes start open, but the left heart — the downstream exit — is stiff or backed up. Pressure backs up passively into the lung vessels.",
     analogy:
-      "Like traffic backing up from a blocked exit ramp: the jam starts at the destination and fills the road behind it.",
+      "Like traffic backing up from a congested exit: the jam starts at the destination and fills the road behind it.",
     whoHint: "WHO Group 2 (left-heart disease)",
     classification: "ipcph",
   },
@@ -122,11 +138,22 @@ export const MODE_COPY: Record<PhMode, ModeCopy> = {
     shortLabel: "Combined",
     title: "Combined pre- and post-capillary pulmonary hypertension",
     summary:
-      "It starts with left-heart backup. Over time the lung arteries before the capillaries also narrow and stiffen, creating a two-part bottleneck.",
+      "The left-heart exit is backed up, and several lung vessel lanes are also narrowed or stiffened. Pressure and right-heart workload are highest.",
     analogy:
-      "Like an exit-ramp jam that later causes the approach lanes to narrow too: backup from the left heart, plus a second squeeze before the capillaries.",
+      "Like a congested exit plus lanes closed off on the approach: backup from ahead, and a second squeeze in the lungs.",
     whoHint: "Often longstanding WHO Group 2 with a pre-capillary component",
     classification: "cpcph",
+  },
+};
+
+export const FLOW_COPY: Record<FlowDemand, { label: string; hint: string }> = {
+  rest: {
+    label: "At Rest",
+    hint: "Sitting still sends a modest amount of blood through the lung vessels.",
+  },
+  exertion: {
+    label: "With Exertion",
+    hint: "Walking or climbing stairs sends more blood — more traffic — into the same lanes.",
   },
 };
 
@@ -158,95 +185,27 @@ export const HEMODYNAMIC_DEFINITIONS: Record<
   },
 };
 
-const SEGMENT_COPY: Record<PhMode, Record<CircuitSegment, string>> = {
-  normal: {
-    "right-heart":
-      "The right atrium and right ventricle collect used blood and pump it gently into the lungs. The muscle is relaxed and the chamber is a normal size.",
-    "pulmonary-artery":
-      "The pulmonary artery carries blood from the right heart to the lungs at low pressure, so the vessel wall stays soft and open.",
-    "lung-arterioles":
-      "These small lung arteries are wide and flexible. They offer little resistance, so blood enters the capillaries easily.",
-    "lung-capillaries":
-      "This is the landmark in the middle of the circuit. Capillaries wrap the air sacs so oxygen can enter the blood before it heads to the left heart.",
-    "pulmonary-veins":
-      "Pulmonary veins carry freshly oxygenated blood to the left heart. They are open, and pressure here stays low.",
-    "left-heart":
-      "The left atrium and left ventricle receive oxygen-rich blood and pump it to the body. Filling and emptying are smooth.",
-    aorta:
-      "The aorta carries oxygen-rich blood from the left ventricle out to the body. In a normal circuit this vessel is open and the pressure is the familiar body blood pressure.",
-    body:
-      "In the body capillaries, oxygen-rich blood delivers oxygen to the tissues and turns oxygen-poor again before returning to the right heart.",
-    "vena-cava":
-      "The vena cava brings used, oxygen-poor blood back to the right atrium so the right heart can send it through the lungs again.",
-  },
-  precapillary: {
-    "right-heart":
-      "The right ventricle has to push against high lung-artery pressure. It works harder and can enlarge or strain, even though the left heart is fine.",
-    "pulmonary-artery":
-      "Pressure builds here because blood cannot pass easily through the narrowed lung arterioles downstream.",
-    "lung-arterioles":
-      "This is the bottleneck. The arterioles before the capillaries are narrowed and thickened, which is why this pattern is called pre-capillary.",
-    "lung-capillaries":
-      "The capillaries themselves are not the starting problem. Blood that does get through can still pick up oxygen, but less blood arrives.",
-    "pulmonary-veins":
-      "After the capillaries, the veins stay relatively calm. Pressure has not backed up from the left heart.",
-    "left-heart":
-      "The left heart looks normal. It is filling and pumping as usual; the high pressure is confined to the lung arteries and right heart.",
-    aorta:
-      "The aorta and body circuit are not the starting problem. Less blood may leave the left heart if the strained right heart cannot send enough blood through the lungs.",
-    body:
-      "Body capillaries still deliver oxygen, but flow can be lower because the bottleneck is upstream in the lung arteries.",
-    "vena-cava":
-      "Blood still returns to the right heart. If the right ventricle is straining, return can back up and patients may notice swelling.",
-  },
-  postcapillary: {
-    "right-heart":
-      "Backup from the left side eventually reaches the right heart. The right ventricle sees higher pulmonary pressure even though the lung arteries themselves are not the first problem.",
-    "pulmonary-artery":
-      "Pulmonary artery pressure rises because pressure is transmitted backward from congested veins and capillaries.",
-    "lung-arterioles":
-      "The arterioles are not the main bottleneck in isolated post-capillary PH. Resistance stays relatively low; the vessels may look full because of the backup.",
-    "lung-capillaries":
-      "Capillaries become congested as pressure backs up from the left heart. Patients may feel short of breath because the lungs are wetter and stiffer.",
-    "pulmonary-veins":
-      "This is where the backup first shows. Pulmonary veins distend after the capillaries because the left heart cannot accept blood easily.",
-    "left-heart":
-      "A stiff or weakened left heart, or a valve problem, is the source. Blood waits in the left atrium and pressure travels backward into the lungs.",
-    aorta:
-      "The aorta still carries blood to the body, but a weak or stiff left ventricle may not pump as strongly as usual.",
-    body:
-      "The body still receives oxygen, yet congestion that started in the left heart can leave patients tired and short of breath.",
-    "vena-cava":
-      "Return blood still reaches the right atrium. If backup has traveled all the way around, the right heart also sees higher pressure.",
-  },
-  combined: {
-    "right-heart":
-      "The right ventricle faces a double load: backup from the left heart plus narrowed lung arteries. Strain and enlargement are often more pronounced.",
-    "pulmonary-artery":
-      "Pulmonary artery pressure is high from both directions — resistance before the capillaries and backup after them.",
-    "lung-arterioles":
-      "Over time these pre-capillary vessels narrow and stiffen, adding a second bottleneck on top of the left-heart backup.",
-    "lung-capillaries":
-      "Capillaries sit between two problems: congested from the left-heart backup, and fed through narrowed arterioles.",
-    "pulmonary-veins":
-      "Veins stay distended because the left heart is still the original source of the backup.",
-    "left-heart":
-      "The left heart remains stiff or weak. Combined PH starts here, then the lung arteries remodel and make the circuit harder still.",
-    aorta:
-      "Forward flow to the body can fall because both the left heart and the lung vessels are limiting the circuit.",
-    body:
-      "Tissues may get less flow because blood is held up in the lungs by two bottlenecks, not just one.",
-    "vena-cava":
-      "The vena cava still returns blood to a strained right heart that is pumping against high lung pressure.",
-  },
+const LANE_LUMEN: Record<PhMode, readonly [number, number, number, number, number]> = {
+  normal: [1, 1, 1, 1, 1],
+  precapillary: [1, 0.42, 0, 0.36, 0],
+  postcapillary: [1, 1, 1, 1, 1],
+  combined: [0.72, 0.38, 0, 0.32, 0],
 };
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function lerp(a: number, b: number, t: number) {
+  return a + (b - a) * t;
+}
 
 export function isPhMode(value: string): value is PhMode {
   return (PH_MODES as readonly string[]).includes(value);
 }
 
-export function isCircuitSegment(value: string): value is CircuitSegment {
-  return (CIRCUIT_SEGMENTS as readonly string[]).includes(value);
+export function isFlowDemand(value: string): value is FlowDemand {
+  return (FLOW_DEMANDS as readonly string[]).includes(value);
 }
 
 export function pvrFromPressures(mPap: number, pawp: number, co: number): number {
@@ -278,95 +237,6 @@ export function definitionForMode(mode: PhMode) {
   return HEMODYNAMIC_DEFINITIONS[MODE_COPY[mode].classification];
 }
 
-export function segmentExplanation(mode: PhMode, segment: CircuitSegment): string {
-  return SEGMENT_COPY[mode][segment];
-}
-
-export function modeVisual(mode: PhMode): ModeVisual {
-  switch (mode) {
-    case "normal":
-      return {
-        arterioleLumen: 1,
-        arterioleWall: 1,
-        veinLumen: 1,
-        capillaryCongestion: 0,
-        rvScale: 1,
-        leftHeartStiffness: 0,
-        segments: {
-          "right-heart": { pressure: 0.12, flow: 1 },
-          "pulmonary-artery": { pressure: 0.14, flow: 1 },
-          "lung-arterioles": { pressure: 0.12, flow: 1 },
-          "lung-capillaries": { pressure: 0.1, flow: 1 },
-          "pulmonary-veins": { pressure: 0.1, flow: 1 },
-          "left-heart": { pressure: 0.12, flow: 1 },
-          aorta: { pressure: 0.12, flow: 1 },
-          body: { pressure: 0.1, flow: 1 },
-          "vena-cava": { pressure: 0.12, flow: 1 },
-        },
-      };
-    case "precapillary":
-      return {
-        arterioleLumen: 0.28,
-        arterioleWall: 2.1,
-        veinLumen: 1,
-        capillaryCongestion: 0.12,
-        rvScale: 1.38,
-        leftHeartStiffness: 0,
-        segments: {
-          "right-heart": { pressure: 0.86, flow: 0.55 },
-          "pulmonary-artery": { pressure: 0.92, flow: 0.5 },
-          "lung-arterioles": { pressure: 0.95, flow: 0.28 },
-          "lung-capillaries": { pressure: 0.22, flow: 0.48 },
-          "pulmonary-veins": { pressure: 0.16, flow: 0.7 },
-          "left-heart": { pressure: 0.14, flow: 0.78 },
-          aorta: { pressure: 0.14, flow: 0.78 },
-          body: { pressure: 0.12, flow: 0.76 },
-          "vena-cava": { pressure: 0.28, flow: 0.7 },
-        },
-      };
-    case "postcapillary":
-      return {
-        arterioleLumen: 1.02,
-        arterioleWall: 1.05,
-        veinLumen: 1.85,
-        capillaryCongestion: 0.95,
-        rvScale: 1.18,
-        leftHeartStiffness: 0.9,
-        segments: {
-          "right-heart": { pressure: 0.62, flow: 0.62 },
-          "pulmonary-artery": { pressure: 0.7, flow: 0.6 },
-          "lung-arterioles": { pressure: 0.68, flow: 0.58 },
-          "lung-capillaries": { pressure: 0.84, flow: 0.42 },
-          "pulmonary-veins": { pressure: 0.9, flow: 0.36 },
-          "left-heart": { pressure: 0.88, flow: 0.5 },
-          aorta: { pressure: 0.2, flow: 0.55 },
-          body: { pressure: 0.16, flow: 0.55 },
-          "vena-cava": { pressure: 0.4, flow: 0.58 },
-        },
-      };
-    case "combined":
-      return {
-        arterioleLumen: 0.26,
-        arterioleWall: 2.15,
-        veinLumen: 1.9,
-        capillaryCongestion: 1,
-        rvScale: 1.42,
-        leftHeartStiffness: 0.95,
-        segments: {
-          "right-heart": { pressure: 0.94, flow: 0.4 },
-          "pulmonary-artery": { pressure: 0.97, flow: 0.36 },
-          "lung-arterioles": { pressure: 0.98, flow: 0.22 },
-          "lung-capillaries": { pressure: 0.9, flow: 0.3 },
-          "pulmonary-veins": { pressure: 0.93, flow: 0.28 },
-          "left-heart": { pressure: 0.92, flow: 0.42 },
-          aorta: { pressure: 0.22, flow: 0.44 },
-          body: { pressure: 0.16, flow: 0.44 },
-          "vena-cava": { pressure: 0.48, flow: 0.46 },
-        },
-      };
-  }
-}
-
 export function formatHemo(hemo: Hemodynamics) {
   return {
     mPap: `${hemo.mPap} mmHg`,
@@ -376,13 +246,241 @@ export function formatHemo(hemo: Hemodynamics) {
   };
 }
 
+export function demandFromControls(demand: number): FlowDemand {
+  return demand >= 0.5 ? "exertion" : "rest";
+}
+
+export function hemodynamicsFor(mode: PhMode, demand: number): Hemodynamics {
+  const t = clamp(demand, 0, 1);
+  const rest = MODE_HEMODYNAMICS[mode];
+  const exertion = EXERTION_HEMODYNAMICS[mode];
+  const mPap = lerp(rest.mPap, exertion.mPap, t);
+  const pawp = lerp(rest.pawp, exertion.pawp, t);
+  const co = lerp(rest.co, exertion.co, t);
+  return {
+    mPap,
+    pawp,
+    co,
+    pvr: pvrFromPressures(mPap, pawp, co),
+  };
+}
+
+function laneStateFromLumen(lumen: number): LaneState {
+  if (lumen <= 0.05) return "closed";
+  if (lumen < 0.85) return "narrowed";
+  return "open";
+}
+
+export function lanesFor(mode: PhMode, demand = 0): VesselLane[] {
+  const hemo = hemodynamicsFor(mode, demand);
+  const congestion = leftHeartCongestion(mode, hemo.pawp);
+  return LANE_IDS.map((id) => {
+    const lumen = LANE_LUMEN[mode][id];
+    return {
+      id,
+      lumen,
+      state: laneStateFromLumen(lumen),
+      congestion: lumen <= 0.05 ? congestion * 0.35 : congestion,
+    };
+  });
+}
+
+export function leftHeartCongestion(mode: PhMode, pawp: number) {
+  if (mode === "normal" || mode === "precapillary") {
+    return clamp((pawp - 8) / 20, 0, 0.18);
+  }
+  return clamp(0.55 + (pawp - 15) / 28, 0.55, 1);
+}
+
+export function leftExitOpen(mode: PhMode) {
+  return mode === "postcapillary" || mode === "combined" ? 0.22 : 1;
+}
+
+export function rvWorkloadFor(hemo: Hemodynamics) {
+  const work = hemo.mPap * hemo.co;
+  return clamp((work - 60) / 260, 0, 1);
+}
+
+export function workloadLabel(workload: number) {
+  if (workload < 0.28) return "Easy";
+  if (workload < 0.52) return "Moderate";
+  if (workload < 0.78) return "High";
+  return "Very high";
+}
+
+export function pressureProfile(mode: PhMode, hemo: Hemodynamics): PressurePoint[] {
+  const dropShare =
+    mode === "precapillary" ? 0.18 : mode === "combined" ? 0.28 : mode === "postcapillary" ? 0.72 : 0.62;
+  const mid = lerp(hemo.mPap, hemo.pawp, dropShare);
+  return [
+    { x: 0, pressure: hemo.mPap * 0.94, label: "Right heart" },
+    { x: 0.28, pressure: hemo.mPap, label: "Lung vessels" },
+    { x: 0.62, pressure: mid, label: "Through the lanes" },
+    { x: 1, pressure: hemo.pawp, label: "Left-heart exit" },
+  ];
+}
+
+export function flowSpeedFor(mode: PhMode, demand: number, hemo: Hemodynamics) {
+  const openShare =
+    LANE_LUMEN[mode].reduce((sum, lumen) => sum + lumen, 0) / LANE_COUNT;
+  const backup = 1 - leftHeartCongestion(mode, hemo.pawp) * 0.55;
+  return clamp((0.18 + demand * 0.16) * (0.45 + openShare * 0.7) * backup, 0.06, 0.42);
+}
+
+export function laneSummary(lanes: VesselLane[]) {
+  const open = lanes.filter((lane) => lane.state === "open").length;
+  const narrowed = lanes.filter((lane) => lane.state === "narrowed").length;
+  const closed = lanes.filter((lane) => lane.state === "closed").length;
+  if (closed === 0 && narrowed === 0) return "All 5 lung vessel lanes are open";
+  const parts: string[] = [];
+  if (open) parts.push(`${open} open`);
+  if (narrowed) parts.push(`${narrowed} narrowed`);
+  if (closed) parts.push(`${closed} closed`);
+  return parts.join(" · ");
+}
+
+export function explainCirculation(controls: CirculationControls, snapshot?: CirculationSnapshot) {
+  const demand = snapshot?.demand ?? controls.demand;
+  const exerting = demand >= 0.35;
+  const copy = MODE_COPY[controls.mode];
+
+  if (controls.mode === "normal") {
+    if (!exerting) {
+      return "All lung vessel lanes are open, like a highway with every lane clear. Blood moves easily from the right heart through the lungs to the left heart, so pressure stays low and the right heart works gently.";
+    }
+    return "With exertion, more blood — more traffic — enters the lungs. Because every lane is still open, the extra flow passes through without a large pressure rise, and breathing stays comfortable.";
+  }
+
+  if (controls.mode === "precapillary") {
+    if (!exerting) {
+      return "Several lung vessel lanes are narrowed or closed off. The same amount of blood has to squeeze through fewer open lanes, so pressure rises in front of the lungs and the right heart has to push harder. The left-heart exit is still open.";
+    }
+    return "Exertion sends more traffic into those narrowed lanes. Pressure in the lung vessels climbs further, the right heart strains, and shortness of breath shows up even if sitting still felt manageable.";
+  }
+
+  if (controls.mode === "postcapillary") {
+    if (!exerting) {
+      return "The lung vessel lanes start open, but the left heart cannot accept blood easily. Pressure backs up from that exit into the lung vessels, like traffic backing up from a congested exit. The lungs feel fuller and stiffer.";
+    }
+    return "With exertion, more blood arrives at a left heart that is already backed up. Pressure rises further through the lung vessels, and walking or stairs can bring on sudden shortness of breath.";
+  }
+
+  if (!exerting) {
+    return `${copy.summary} The right heart faces both a congested exit and fewer open lanes, so its workload is the highest of these patterns.`;
+  }
+  return "Exertion adds still more traffic to a circuit that is already squeezed from both sides. Lung-vessel pressure and right-heart workload climb to their highest levels, and fatigue or breathlessness can come on quickly.";
+}
+
+export function calloutsFor(controls: CirculationControls, snapshot?: CirculationSnapshot) {
+  const demand = snapshot?.demand ?? controls.demand;
+  const exerting = demand >= 0.35;
+  const hemo = snapshot?.hemo ?? hemodynamicsFor(controls.mode, demand);
+
+  if (controls.mode === "normal") {
+    return {
+      vessels: exerting
+        ? "Every lane stays open, so the extra blood from exertion still has a clear path through the lungs."
+        : "Five open vessel lanes carry blood from the right heart, through the lungs, and out the left-heart exit.",
+      breath: exerting
+        ? "Breathing can deepen with walking because the lungs are not holding extra pressure or fluid."
+        : "Pressure stays low, so the lungs stay light and a comfortable breath is easy.",
+      heart: "The right heart pumps gently. The left heart receives blood freely and sends it on to the body.",
+    };
+  }
+
+  if (controls.mode === "precapillary") {
+    return {
+      vessels: exerting
+        ? "More traffic is trying to enter the same narrowed lanes, so pressure in front of the lungs rises further."
+        : "Several lanes are narrowed or closed. Blood squeezes through the remaining open channels.",
+      breath: exerting
+        ? "The right heart cannot send as much extra blood through the lungs, so exertion brings on shortness of breath and fatigue."
+        : "At rest, flow may still be enough. The squeeze is easier to miss until activity asks for more blood.",
+      heart: `The left-heart exit stays open (${Math.round(hemo.pawp)} mmHg). The strain is on the right heart, which is pushing against high lung-vessel pressure.`,
+    };
+  }
+
+  if (controls.mode === "postcapillary") {
+    return {
+      vessels: "The lanes themselves start open, but blood cannot leave freely. Pressure backs up from the left heart into the lung vessels.",
+      breath: exerting
+        ? "Exertion fills an already congested circuit. The lungs feel wetter and stiffer, and stairs can cause sudden breathlessness."
+        : "Backed-up pressure can make the lungs stiffer, so even quiet breathing may feel heavier than usual.",
+      heart: `The left heart is the congested exit (${Math.round(hemo.pawp)} mmHg). That backup travels upstream and raises the right heart's workload.`,
+    };
+  }
+
+  return {
+    vessels: "The left-heart exit is backed up, and several lung vessel lanes are also narrowed. Blood faces two bottlenecks.",
+    breath: exerting
+      ? "More traffic enters a circuit that is already blocked from both sides, so breathlessness and fatigue can come on quickly."
+      : "Even at rest, pressure is high. The lungs and the right heart are both under a heavier load.",
+    heart: "The right heart works against the highest pressure of these patterns, because backup from the left heart is added to narrowed lung vessels.",
+  };
+}
+
+export function scenarioFromDemand(demand: number): FlowDemand {
+  return demandFromControls(demand);
+}
+
+export class CirculationEngine {
+  private timeS = 0;
+  private controls: CirculationControls;
+
+  constructor(controls: CirculationControls) {
+    this.controls = { ...controls };
+  }
+
+  setControls(controls: CirculationControls) {
+    this.controls = { ...controls };
+  }
+
+  getControls() {
+    return { ...this.controls };
+  }
+
+  snapshot(): CirculationSnapshot {
+    const demand = clamp(this.controls.demand, 0, 1);
+    const mode = this.controls.mode;
+    const hemo = hemodynamicsFor(mode, demand);
+    const lanes = lanesFor(mode, demand);
+    const hr = lerp(68, 118, demand);
+    const pulse = 0.5 + 0.5 * Math.sin((this.timeS * hr * Math.PI * 2) / 60);
+    const rvWorkload = rvWorkloadFor(hemo);
+
+    return {
+      timeS: this.timeS,
+      demand,
+      mode,
+      hemo,
+      lanes,
+      leftExitOpen: leftExitOpen(mode),
+      leftHeartStiffness: mode === "postcapillary" || mode === "combined" ? 0.9 : 0,
+      rvStrain: clamp(rvWorkload * 0.85 + (hemo.mPap > 20 ? 0.15 : 0), 0, 1),
+      rvWorkload,
+      flowSpeed: flowSpeedFor(mode, demand, hemo),
+      pulse,
+      openLaneCount: lanes.filter((lane) => lane.state === "open").length,
+      narrowedLaneCount: lanes.filter((lane) => lane.state === "narrowed").length,
+      closedLaneCount: lanes.filter((lane) => lane.state === "closed").length,
+      profile: pressureProfile(mode, hemo),
+    };
+  }
+
+  step(dtS: number) {
+    const dt = clamp(dtS, 0, 0.05);
+    this.timeS += dt;
+    return this.snapshot();
+  }
+}
+
 export const EDUCATION_TOPICS = [
   {
     slug: "pulmonary-hypertension",
     to: "/patient-education/pulmonary-hypertension" as const,
     title: "Pulmonary Hypertension",
     blurb:
-      "See how blood moves from the right heart, through the lungs, and into the left heart — and how pre-capillary, post-capillary, and combined PH change that path.",
+      "See how blood moves through lung vessel lanes from the right heart to the left heart — and how narrowed lanes or a backed-up exit raise pressure and right-heart workload.",
   },
   {
     slug: "dyspnea-hyperinflation",
