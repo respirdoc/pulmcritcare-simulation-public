@@ -1,27 +1,48 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  CIRCUIT_SEGMENTS,
   ESC_ERS_2022,
+  EXERTION_HEMODYNAMICS,
+  FLOW_COPY,
+  FLOW_DEMANDS,
   HEMODYNAMIC_DEFINITIONS,
+  LANE_COUNT,
   MODE_COPY,
   MODE_HEMODYNAMICS,
   PH_MODES,
+  CirculationEngine,
+  calloutsFor,
   classifyHemodynamics,
   classifyMode,
   definitionForMode,
-  modeVisual,
+  explainCirculation,
+  hemodynamicsFor,
+  lanesFor,
   pvrFromPressures,
-  segmentExplanation,
+  rvWorkloadFor,
 } from "../src/lib/patient-education/ph.ts";
+import { EDUCATION_TOPICS } from "../src/lib/patient-education/ph.ts";
 
-test("four patient-education PH modes are defined", () => {
+test("four patient-education PH modes and two flow demands are defined", () => {
   assert.deepEqual([...PH_MODES], ["normal", "precapillary", "postcapillary", "combined"]);
+  assert.deepEqual([...FLOW_DEMANDS], ["rest", "exertion"]);
   for (const mode of PH_MODES) {
     assert.equal(MODE_COPY[mode].id, mode);
     assert.ok(MODE_COPY[mode].summary.length > 40);
     assert.ok(MODE_COPY[mode].analogy.length > 20);
+    assert.match(MODE_COPY[mode].analogy, /lane|highway|exit|traffic/i);
   }
+  for (const demand of FLOW_DEMANDS) {
+    assert.ok(FLOW_COPY[demand].label.length > 4);
+  }
+});
+
+test("patient-education hub lists pulmonary hypertension and dyspnea hyperinflation", () => {
+  assert.deepEqual(
+    EDUCATION_TOPICS.map((topic) => topic.slug),
+    ["pulmonary-hypertension", "dyspnea-hyperinflation"],
+  );
+  assert.equal(EDUCATION_TOPICS[0]?.to, "/patient-education/pulmonary-hypertension");
 });
 
 test("2022 ESC/ERS thresholds match the published cut-points", () => {
@@ -98,37 +119,85 @@ test("normal and PH modes keep the expected pressure pattern", () => {
   assert.ok(combined.mPap > 20 && combined.pawp > 15 && combined.pvr > 2);
 });
 
-test("each mode explains every circuit segment in plain English", () => {
+test("five lung vessel lanes narrow, close, or back up in the matching pattern", () => {
+  const normal = lanesFor("normal");
+  const pre = lanesFor("precapillary");
+  const post = lanesFor("postcapillary");
+  const combined = lanesFor("combined");
+
+  assert.equal(normal.length, LANE_COUNT);
+  assert.ok(normal.every((lane) => lane.state === "open" && lane.congestion < 0.2));
+
+  assert.ok(pre.filter((lane) => lane.state === "closed").length >= 2);
+  assert.ok(pre.filter((lane) => lane.state === "narrowed").length >= 1);
+  assert.ok(pre.some((lane) => lane.state === "open"));
+  assert.ok(pre.every((lane) => lane.congestion < 0.25));
+
+  assert.ok(post.every((lane) => lane.state === "open"));
+  assert.ok(post.every((lane) => lane.congestion > 0.5));
+
+  assert.ok(combined.filter((lane) => lane.state !== "open").length >= 3);
+  assert.ok(combined.some((lane) => lane.congestion > 0.5));
+});
+
+test("exertion raises lung-vessel pressure more when lanes are narrowed or the exit is backed up", () => {
+  const normalRest = hemodynamicsFor("normal", 0);
+  const normalExertion = hemodynamicsFor("normal", 1);
+  const preRest = hemodynamicsFor("precapillary", 0);
+  const preExertion = hemodynamicsFor("precapillary", 1);
+  const postExertion = hemodynamicsFor("postcapillary", 1);
+  const combinedExertion = hemodynamicsFor("combined", 1);
+
+  assert.ok(normalExertion.co > normalRest.co + 2);
+  assert.ok(normalExertion.mPap <= 20);
+  assert.ok(preExertion.mPap > preRest.mPap + 8);
+  assert.ok(preExertion.mPap - preRest.mPap > normalExertion.mPap - normalRest.mPap);
+  assert.ok(preExertion.co - preRest.co < normalExertion.co - normalRest.co);
+  assert.ok(postExertion.pawp > MODE_HEMODYNAMICS.postcapillary.pawp);
+  assert.ok(combinedExertion.mPap > preExertion.mPap);
+  assert.ok(combinedExertion.mPap >= postExertion.mPap);
+
   for (const mode of PH_MODES) {
-    for (const segment of CIRCUIT_SEGMENTS) {
-      const text = segmentExplanation(mode, segment);
-      assert.ok(text.length > 40, `${mode} ${segment} explanation too short`);
-      assert.doesNotMatch(text, /TODO|lorem|FIXME/i);
-    }
+    const hemo = hemodynamicsFor(mode, 1);
+    const computed = pvrFromPressures(hemo.mPap, hemo.pawp, hemo.co);
+    assert.ok(Math.abs(computed - hemo.pvr) < 0.05, `${mode} exertion PVR mismatch`);
+    assert.ok(Math.abs(EXERTION_HEMODYNAMICS[mode].mPap - hemo.mPap) < 0.01);
   }
 });
 
-test("mode visuals narrow arterioles or congest veins in the matching pattern", () => {
-  const normal = modeVisual("normal");
-  const pre = modeVisual("precapillary");
-  const post = modeVisual("postcapillary");
-  const combined = modeVisual("combined");
+test("right-heart workload is highest in combined PH and rises with exertion", () => {
+  const normal = rvWorkloadFor(MODE_HEMODYNAMICS.normal);
+  const pre = rvWorkloadFor(MODE_HEMODYNAMICS.precapillary);
+  const combined = rvWorkloadFor(MODE_HEMODYNAMICS.combined);
+  const combinedExertion = rvWorkloadFor(hemodynamicsFor("combined", 1));
 
-  assert.ok(pre.arterioleLumen < normal.arterioleLumen);
-  assert.ok(pre.arterioleWall > normal.arterioleWall);
-  assert.equal(pre.leftHeartStiffness, 0);
-  assert.ok(pre.segments["pulmonary-artery"].pressure > pre.segments["left-heart"].pressure);
-  assert.ok(pre.rvScale > normal.rvScale);
+  assert.ok(normal < 0.28);
+  assert.ok(pre > normal);
+  assert.ok(combined > pre);
+  assert.ok(combinedExertion > combined);
+});
 
-  assert.ok(post.veinLumen > normal.veinLumen);
-  assert.ok(post.capillaryCongestion > normal.capillaryCongestion);
-  assert.ok(post.leftHeartStiffness > 0.5);
-  assert.ok(post.arterioleLumen >= normal.arterioleLumen * 0.95);
-  assert.ok(post.segments["pulmonary-veins"].pressure > post.segments["lung-arterioles"].pressure);
-
-  assert.ok(combined.arterioleLumen < normal.arterioleLumen);
-  assert.ok(combined.veinLumen > normal.veinLumen);
-  assert.ok(combined.leftHeartStiffness > 0.5);
-  assert.ok(combined.rvScale > pre.rvScale * 0.95);
-  assert.ok(combined.segments["lung-arterioles"].flow < post.segments["lung-arterioles"].flow);
+test("plain-language explanations and callouts stay patient-facing", () => {
+  const samples = [
+    { mode: "normal", demand: 0 },
+    { mode: "normal", demand: 1 },
+    { mode: "precapillary", demand: 0 },
+    { mode: "precapillary", demand: 1 },
+    { mode: "postcapillary", demand: 0 },
+    { mode: "combined", demand: 1 },
+  ];
+  for (const controls of samples) {
+    const engine = new CirculationEngine(controls);
+    const snapshot = engine.snapshot();
+    const text = explainCirculation(controls, snapshot);
+    const callouts = calloutsFor(controls, snapshot);
+    assert.ok(text.length > 60, text);
+    assert.doesNotMatch(text, /TODO|lorem|FIXME/i);
+    assert.ok(callouts.vessels.length > 30);
+    assert.ok(callouts.breath.length > 30);
+    assert.ok(callouts.heart.length > 30);
+    assert.equal(snapshot.lanes.length, LANE_COUNT);
+    engine.step(0.05);
+    assert.ok(engine.snapshot().timeS > 0);
+  }
 });

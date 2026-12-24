@@ -256,20 +256,6 @@
   animation: debrief-in 220ms ease-out;
 }
 
-@keyframes ph-pressure-pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 0.85;
-  }
-}
-
-.ph-pressure-halo {
-  animation: ph-pressure-pulse 1.6s ease-in-out infinite;
-}
-
 .pace-slider {
   appearance: none;
   background: transparent;
