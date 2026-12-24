@@ -8,13 +8,18 @@ import {
   AIRWAY_COPY,
   AIRWAY_MODES,
   BreathEngine,
+  INHALER_COPY,
+  INHALER_SUPPORTS,
   SCENARIO_COPY,
   SCENARIO_IDS,
   explainBreathing,
+  resolvedInhaler,
   scenarioFromControls,
+  summaryForBreathing,
   type AirwayMode,
   type BreathSnapshot,
   type BreathingControls,
+  type InhalerSupport,
   type ScenarioId,
   type VolumeSample,
 } from "@/lib/patient-education";
@@ -24,6 +29,7 @@ const INITIAL_CONTROLS: BreathingControls = {
   airway: "narrowed",
   pace: SCENARIO_COPY.rest.pace,
   pursedLip: false,
+  inhaler: "none",
 };
 
 export function DyspneaHyperinflationPage() {
@@ -36,7 +42,10 @@ export function DyspneaHyperinflationPage() {
   const [history, setHistory] = useState<VolumeSample[]>(() => [...engineRef.current!.history]);
 
   const scenario = scenarioFromControls(controls);
+  const inhaler = resolvedInhaler(controls);
   const explanation = explainBreathing(controls, snapshot);
+  const summary = summaryForBreathing(controls, snapshot);
+  const healthyAirways = controls.airway === "healthy";
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -80,7 +89,19 @@ export function DyspneaHyperinflationPage() {
   }
 
   function applyAirway(airway: AirwayMode) {
-    setControls((current) => ({ ...current, airway }));
+    setControls((current) => ({
+      ...current,
+      airway,
+      inhaler: airway === "healthy" ? "none" : (current.inhaler ?? "none"),
+    }));
+  }
+
+  function applyInhaler(next: InhalerSupport) {
+    setControls((current) => ({
+      ...current,
+      airway: next === "none" ? current.airway : "narrowed",
+      inhaler: next,
+    }));
   }
 
   return (
@@ -90,6 +111,8 @@ export function DyspneaHyperinflationPage() {
         data-education-page="dyspnea-hyperinflation"
         data-scenario={scenario ?? "custom"}
         data-airway={controls.airway}
+        data-inhaler={inhaler}
+        data-pursed={controls.pursedLip ? "true" : "false"}
         data-eelv={snapshot.eelvL.toFixed(2)}
         data-ic={snapshot.icL.toFixed(2)}
       >
@@ -146,6 +169,43 @@ export function DyspneaHyperinflationPage() {
         </div>
         <p className="mt-2 text-sm text-ink-muted">{AIRWAY_COPY[controls.airway].hint}</p>
 
+        <div className="mt-4">
+          <p className="text-sm font-medium text-ink">Inhaler support</p>
+          <div
+            className="mt-2 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-wash p-1"
+            role="group"
+            aria-label="Inhaler support"
+          >
+            {INHALER_SUPPORTS.map((id) => {
+              const selected = inhaler === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => applyInhaler(id)}
+                  className={cn(
+                    "min-h-12 rounded-xl px-2 py-2 text-center text-sm font-semibold leading-tight transition",
+                    selected
+                      ? "bg-primary text-primary-fg shadow-sm"
+                      : "bg-transparent text-ink hover:bg-white",
+                    healthyAirways && id === "none" ? "opacity-80" : null,
+                  )}
+                  aria-pressed={selected}
+                  data-inhaler-button={id}
+                  data-active={selected ? "true" : "false"}
+                >
+                  {INHALER_COPY[id].label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-sm text-ink-muted" data-inhaler-hint="true">
+            {healthyAirways
+              ? "Inhaler support is shown with narrowed airways. Tap Inhaler to switch to Airway Narrowing."
+              : INHALER_COPY[inhaler].hint}
+          </p>
+        </div>
+
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button
             type="button"
@@ -156,6 +216,16 @@ export function DyspneaHyperinflationPage() {
           >
             {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
             {playing ? "Pause" : "Play"}
+          </Button>
+          <Button
+            type="button"
+            variant={controls.pursedLip ? "default" : "outline"}
+            className="h-11 min-w-40"
+            onClick={() => setControls((current) => ({ ...current, pursedLip: !current.pursedLip }))}
+            aria-pressed={controls.pursedLip}
+            data-pursed-toggle="true"
+          >
+            Pursed-lip breathing
           </Button>
           <label className="flex min-h-11 flex-1 flex-col justify-center gap-1 rounded-2xl border border-border bg-white px-4 py-2">
             <span className="flex items-center justify-between text-sm font-medium text-ink">
@@ -170,7 +240,7 @@ export function DyspneaHyperinflationPage() {
               value={Math.round(controls.pace * 100)}
               onChange={(event) => {
                 const pace = Number(event.target.value) / 100;
-                setControls((current) => ({ ...current, pace, pursedLip: false }));
+                setControls((current) => ({ ...current, pace }));
               }}
               className="pace-slider h-11 w-full"
               aria-label="Breathing pace and exertion"
@@ -180,7 +250,7 @@ export function DyspneaHyperinflationPage() {
         </div>
 
         <section className="mt-6 grid gap-4 lg:grid-cols-2">
-          <HyperinflationLungDiagram snapshot={snapshot} airway={controls.airway} />
+          <HyperinflationLungDiagram snapshot={snapshot} airway={controls.airway} inhaler={inhaler} />
           <LungVolumeTrace history={history} snapshot={snapshot} />
         </section>
 
@@ -191,10 +261,8 @@ export function DyspneaHyperinflationPage() {
           <p className="mt-2 text-base leading-relaxed text-ink" data-explanation="true">
             {explanation}
           </p>
-          <p className="mt-3 rounded-2xl bg-primary-25 px-4 py-3 text-sm leading-relaxed text-ink">
-            {controls.airway === "narrowed" && snapshot.eelvL > 3.2
-              ? "The lungs are fuller than usual, but the extra air is stale leftover air. The useful room is the space still left under the full-lung ceiling."
-              : "A comfortable breath needs empty space at the top of the lungs and a diaphragm that still has a dome, so it can pull down and draw air in."}
+          <p className="mt-3 rounded-2xl bg-primary-25 px-4 py-3 text-sm leading-relaxed text-ink" data-summary="true">
+            {summary}
           </p>
         </article>
 

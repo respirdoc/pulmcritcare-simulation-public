@@ -30,6 +30,8 @@ export type PhClass = "normal" | "precapillary" | "ipcph" | "cpcph" | "unclassif
 
 export type LaneState = "open" | "narrowed" | "closed";
 
+export type LaneMorphologyKind = "open" | "narrowed" | "closed" | "backed-up";
+
 export type VesselLane = {
   id: LaneId;
   state: LaneState;
@@ -37,6 +39,44 @@ export type VesselLane = {
   lumen: number;
   /** 0 = drained, 1 = fully backed up. */
   congestion: number;
+};
+
+/** Teaching geometry for one lung capillary lane, in diagram pixels. */
+export type LaneMorphology = {
+  kind: LaneMorphologyKind;
+  /** Vessel-wall thickness at the lane inlet and outlet. */
+  wallThickness: number;
+  /** Vessel-wall thickness across the mid-capillary segment. */
+  midWallThickness: number;
+  /** Inner lumen width at the lane inlet and outlet. */
+  lumenWidth: number;
+  /** Inner lumen width across the mid-capillary segment. */
+  midLumenWidth: number;
+  /** 0 = drained, 1 = fully engorged / pressurized. */
+  distension: number;
+  flowDotRadius: number;
+  /** Multiplier on circuit flow speed; 0 when the lane is closed. */
+  flowSpeedScale: number;
+};
+
+export type ChamberSize = {
+  /** Relative cavity size; 1 is the balanced normal chamber. */
+  scale: number;
+  /** Outer-wall stroke width in diagram pixels. */
+  wall: number;
+};
+
+export type ChamberRemodel = {
+  ra: ChamberSize;
+  rv: ChamberSize;
+  la: ChamberSize;
+  lv: ChamberSize;
+  /**
+   * Interventricular septal bow in diagram pixels.
+   * Positive values bow toward the left ventricle and compress it.
+   */
+  septumBow: number;
+  cue: string;
 };
 
 export type CirculationControls = {
@@ -68,6 +108,8 @@ export type CirculationSnapshot = {
   mode: PhMode;
   hemo: Hemodynamics;
   lanes: VesselLane[];
+  laneMorphologies: LaneMorphology[];
+  chamberRemodel: ChamberRemodel;
   leftExitOpen: number;
   leftHeartStiffness: number;
   rvStrain: number;
@@ -285,6 +327,137 @@ export function lanesFor(mode: PhMode, demand = 0): VesselLane[] {
   });
 }
 
+export function laneMorphologyKind(lane: VesselLane): LaneMorphologyKind {
+  if (lane.state === "closed") return "closed";
+  if (lane.state === "narrowed") return "narrowed";
+  if (lane.congestion > 0.45) return "backed-up";
+  return "open";
+}
+
+export function laneMorphology(lane: VesselLane): LaneMorphology {
+  const kind = laneMorphologyKind(lane);
+  if (kind === "closed") {
+    return {
+      kind,
+      wallThickness: 5.2,
+      midWallThickness: 8.4,
+      lumenWidth: 5.4,
+      midLumenWidth: 0.55,
+      distension: lane.congestion,
+      flowDotRadius: 0,
+      flowSpeedScale: 0,
+    };
+  }
+  if (kind === "narrowed") {
+    const squeeze = clamp(1 - lane.lumen, 0.15, 0.75);
+    return {
+      kind,
+      wallThickness: 4.1,
+      midWallThickness: 6.2 + squeeze * 2.4,
+      lumenWidth: 7.6,
+      midLumenWidth: 2.2 + lane.lumen * 3.4,
+      distension: lane.congestion,
+      flowDotRadius: 2.15,
+      flowSpeedScale: 0.58 + lane.lumen * 0.18,
+    };
+  }
+  if (kind === "backed-up") {
+    return {
+      kind,
+      wallThickness: 3.5,
+      midWallThickness: 3.7,
+      lumenWidth: 11.2 + lane.congestion * 1.8,
+      midLumenWidth: 12.4 + lane.congestion * 2.1,
+      distension: lane.congestion,
+      flowDotRadius: 2.95,
+      flowSpeedScale: 0.62,
+    };
+  }
+  return {
+    kind: "open",
+    wallThickness: 3.15,
+    midWallThickness: 3.15,
+    lumenWidth: 10.1,
+    midLumenWidth: 10.1,
+    distension: lane.congestion,
+    flowDotRadius: 3.1,
+    flowSpeedScale: 1,
+  };
+}
+
+export function laneMorphologiesFor(mode: PhMode, demand = 0): LaneMorphology[] {
+  return lanesFor(mode, demand).map(laneMorphology);
+}
+
+const REST_CHAMBER_REMODEL: Record<PhMode, ChamberRemodel> = {
+  normal: {
+    ra: { scale: 1, wall: 1.8 },
+    rv: { scale: 1, wall: 1.8 },
+    la: { scale: 1, wall: 1.8 },
+    lv: { scale: 1, wall: 1.8 },
+    septumBow: 0,
+    cue: "Chambers balanced",
+  },
+  precapillary: {
+    ra: { scale: 1.13, wall: 2.25 },
+    rv: { scale: 1.28, wall: 3.45 },
+    la: { scale: 0.96, wall: 1.8 },
+    lv: { scale: 0.78, wall: 1.85 },
+    septumBow: 15,
+    cue: "RV enlarged · LV squeezed",
+  },
+  postcapillary: {
+    ra: { scale: 1.06, wall: 2.05 },
+    rv: { scale: 1.11, wall: 2.45 },
+    la: { scale: 1.32, wall: 2.45 },
+    lv: { scale: 1.05, wall: 3.05 },
+    septumBow: 1.5,
+    cue: "LA enlarged · left side stiff",
+  },
+  combined: {
+    ra: { scale: 1.17, wall: 2.5 },
+    rv: { scale: 1.3, wall: 3.55 },
+    la: { scale: 1.3, wall: 2.6 },
+    lv: { scale: 0.88, wall: 2.85 },
+    septumBow: 11,
+    cue: "RV & LA enlarged",
+  },
+};
+
+function scaleChamber(
+  size: ChamberSize,
+  demand: number,
+  extra: number,
+  wallGain: number,
+): ChamberSize {
+  return {
+    scale: size.scale * (1 + demand * extra),
+    wall: size.wall + demand * wallGain,
+  };
+}
+
+export function chamberRemodelFor(mode: PhMode, demand = 0): ChamberRemodel {
+  const t = clamp(demand, 0, 1);
+  const rest = REST_CHAMBER_REMODEL[mode];
+  const rightLoad = mode === "normal" ? 0.025 : 0.055;
+  const leftLoad = mode === "postcapillary" || mode === "combined" ? 0.06 : 0.02;
+  const lvSqueeze = mode === "precapillary" || mode === "combined";
+
+  return {
+    ra: scaleChamber(rest.ra, t, rightLoad, 0.12),
+    rv: scaleChamber(rest.rv, t, mode === "normal" ? 0.03 : 0.07, mode === "normal" ? 0.1 : 0.28),
+    la: scaleChamber(rest.la, t, leftLoad, 0.12),
+    lv: lvSqueeze
+      ? {
+          scale: rest.lv.scale * (1 - t * 0.045),
+          wall: rest.lv.wall + t * 0.08,
+        }
+      : scaleChamber(rest.lv, t, mode === "postcapillary" ? 0.035 : 0.025, mode === "postcapillary" ? 0.22 : 0.1),
+    septumBow: rest.septumBow * (1 + t * 0.16),
+    cue: rest.cue,
+  };
+}
+
 export function leftHeartCongestion(mode: PhMode, pawp: number) {
   if (mode === "normal" || mode === "precapillary") {
     return clamp((pawp - 8) / 20, 0, 0.18);
@@ -384,7 +557,7 @@ export function calloutsFor(controls: CirculationControls, snapshot?: Circulatio
       breath: exerting
         ? "Breathing can deepen with walking because the lungs are not holding extra pressure or fluid."
         : "Pressure stays low, so the lungs stay light and a comfortable breath is easy.",
-      heart: "The right heart pumps gently. The left heart receives blood freely and sends it on to the body.",
+      heart: "The four chambers stay balanced. The right heart pumps gently, and the left heart receives blood freely and sends it on to the body.",
     };
   }
 
@@ -396,7 +569,7 @@ export function calloutsFor(controls: CirculationControls, snapshot?: Circulatio
       breath: exerting
         ? "The right heart cannot send as much extra blood through the lungs, so exertion brings on shortness of breath and fatigue."
         : "At rest, flow may still be enough. The squeeze is easier to miss until activity asks for more blood.",
-      heart: `The left-heart exit stays open (${Math.round(hemo.pawp)} mmHg). The strain is on the right heart, which is pushing against high lung-vessel pressure.`,
+      heart: `The right ventricle enlarges and its wall thickens as it pushes against high lung-vessel pressure. The septum bows toward the left side and squeezes the left ventricle. The left-heart exit stays open (${Math.round(hemo.pawp)} mmHg).`,
     };
   }
 
@@ -406,7 +579,7 @@ export function calloutsFor(controls: CirculationControls, snapshot?: Circulatio
       breath: exerting
         ? "Exertion fills an already congested circuit. The lungs feel wetter and stiffer, and stairs can cause sudden breathlessness."
         : "Backed-up pressure can make the lungs stiffer, so even quiet breathing may feel heavier than usual.",
-      heart: `The left heart is the congested exit (${Math.round(hemo.pawp)} mmHg). That backup travels upstream and raises the right heart's workload.`,
+      heart: `The left atrium enlarges because the left heart is a congested exit (${Math.round(hemo.pawp)} mmHg). The left ventricle wall looks stiffer, and that backup travels upstream so the right ventricle also works harder.`,
     };
   }
 
@@ -415,7 +588,7 @@ export function calloutsFor(controls: CirculationControls, snapshot?: Circulatio
     breath: exerting
       ? "More traffic enters a circuit that is already blocked from both sides, so breathlessness and fatigue can come on quickly."
       : "Even at rest, pressure is high. The lungs and the right heart are both under a heavier load.",
-    heart: "The right heart works against the highest pressure of these patterns, because backup from the left heart is added to narrowed lung vessels.",
+    heart: "The right ventricle and left atrium both enlarge. Backup from the left heart is added to narrowed lung vessels, so the right heart works against the highest pressure of these patterns.",
   };
 }
 
@@ -454,6 +627,8 @@ export class CirculationEngine {
       mode,
       hemo,
       lanes,
+      laneMorphologies: lanes.map(laneMorphology),
+      chamberRemodel: chamberRemodelFor(mode, demand),
       leftExitOpen: leftExitOpen(mode),
       leftHeartStiffness: mode === "postcapillary" || mode === "combined" ? 0.9 : 0,
       rvStrain: clamp(rvWorkload * 0.85 + (hemo.mPap > 20 ? 0.15 : 0), 0, 1),
