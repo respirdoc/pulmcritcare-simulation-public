@@ -11,115 +11,116 @@ const LABS = [
   {
     to: "/ecmo" as const,
     name: "ECMO",
-    tagline: "Run the circuit. Treat the patient.",
-    blurb:
-      "VV, VA, Avalon, and hybrid V-AV / V-VA. Drainage, recirculation, Hoffman-clamp splits, and membrane failure on a live console.",
+    summary: "VV, VA, and hybrid circuits.",
     count: ecmoCases().length,
-    detail: "VV · VA · hybrid",
   },
   {
     to: "/impella" as const,
     name: "Impella",
-    tagline: "Unload the ventricle. Watch the inlet.",
-    blurb:
-      "A live AIC: P-levels, placement signal, suction, purge, hemolysis, RV unmask, HIT, and ECMELLA. Waveforms change with the case.",
+    summary: "Placement, suction, and purge.",
     count: impellaCases().length,
-    detail: "CP · 5.5 · RP · ECMELLA",
   },
   {
     to: "/rhc" as const,
     name: "RHC",
-    tagline: "Read the tracing. Name the shock.",
-    blurb:
-      "Swan-Ganz waveforms, CPO and PAPi, pre- versus post-capillary PH, catheter pitfalls, and crises such as venous air embolism.",
+    summary: "Waveforms and cardiac power.",
     count: rhcCases().length,
-    detail: "shock · waveforms",
   },
   {
     to: "/vent" as const,
     name: "Ventilator",
-    tagline: "Read the scalars. Then turn a knob.",
-    blurb:
-      "VC, PC, and PS/CPAP. Auto-PEEP, leaks, asynchrony, tension physiology, abdominal compartment syndrome, and crises such as malignant hyperthermia.",
+    summary: "Modes, scalars, and crises.",
     count: ventCases().length,
-    detail: "modes · waveforms",
   },
 ];
+
+const VISUALS = [
+  {
+    to: "/patient-education/pulmonary-hypertension" as const,
+    title: "Pulmonary Hypertension",
+    summary: "Pre-capillary and post-capillary.",
+  },
+  {
+    to: "/patient-education/dyspnea-hyperinflation" as const,
+    title: "Dyspnea and Hyperinflation",
+    summary: "Air trapping with faster breathing.",
+  },
+];
+
+const sectionHeadingClass = "text-3xl font-semibold tracking-tight text-ink sm:text-4xl";
+const hubGridClass = "grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4";
+const hubCardClass =
+  "flex h-full min-h-[133px] cursor-pointer flex-col rounded-2xl border border-border bg-white p-4 hover:border-primary-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0";
+const hubCardTitleClass = "text-lg font-semibold leading-snug tracking-tight text-ink";
+const hubCardBodyClass = "mt-2 text-sm leading-snug text-ink-muted";
+
+function HubCard({
+  to,
+  title,
+  summary,
+  meta,
+  heading: Heading,
+}: {
+  to: (typeof LABS)[number]["to"] | (typeof VISUALS)[number]["to"];
+  title: string;
+  summary: string;
+  meta?: string;
+  heading: "h2" | "h3";
+}) {
+  return (
+    <Link to={to} className={hubCardClass}>
+      <div className="flex items-baseline justify-between gap-2">
+        <Heading className={hubCardTitleClass}>{title}</Heading>
+        {meta ? <span className="hidden shrink-0 text-sm text-subtle sm:inline">{meta}</span> : null}
+      </div>
+      <p className={hubCardBodyClass}>{summary}</p>
+      {meta ? <p className="mt-2 text-sm text-subtle sm:hidden">{meta}</p> : null}
+    </Link>
+  );
+}
 
 function Hub() {
   return (
     <AppShell>
-      <div className="mx-auto max-w-7xl px-4 pb-16 pt-10">
-        <section className="max-w-2xl">
-          <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl lg:text-[2.5rem]">
-            PulmCritCare Simulation
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-ink-muted">
-            Bedside trainers for the ICU and the cath lab. Pick a lab, then search
-            the case library. Numbers move continuously. The debrief is the attending
-            in the doorway. Four labs: ECMO, Impella, RHC, and the ventilator.
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <header className="max-w-3xl">
+          <h1 className={sectionHeadingClass}>Simulators</h1>
+          <p className="mt-4 text-lg text-ink-muted">
+            ICU simulator cases and clinic conversation visuals.
           </p>
+        </header>
+
+        <section className="mt-8" aria-label="Simulation labs">
+          <ul className={hubGridClass}>
+            {LABS.map((lab) => (
+              <li key={lab.to} className="h-full">
+                <HubCard
+                  to={lab.to}
+                  title={lab.name}
+                  summary={lab.summary}
+                  meta={`${lab.count} cases`}
+                  heading="h2"
+                />
+              </li>
+            ))}
+          </ul>
         </section>
 
-        <section className="mt-10 rounded-2xl border border-border bg-wash p-6 sm:p-8">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">
-            Patient Education
-          </p>
-          <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="max-w-2xl">
-              <h2 className="text-2xl font-semibold tracking-tight text-ink">
-                Pictures for clinic conversations
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                Plain-language visuals for patients and families, in the same
-                PulmCritCare style as the ICU simulators below.
-              </p>
-            </div>
-            <Link
-              to="/patient-education"
-              className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-fg hover:bg-primary-700"
-            >
-              Open Patient Education
-            </Link>
-          </div>
-          <div className="mt-5 grid gap-3">
-            <Link
-              to="/patient-education/pulmonary-hypertension"
-              className="flex min-h-14 items-center justify-between rounded-2xl border border-border bg-white px-4 py-3 text-sm font-semibold text-ink hover:border-primary-200"
-            >
-              Pulmonary Hypertension
-              <span className="font-medium text-primary-700">See the circuit</span>
-            </Link>
-            <Link
-              to="/patient-education/dyspnea-hyperinflation"
-              className="flex min-h-14 items-center justify-between rounded-2xl border border-border bg-white px-4 py-3 text-sm font-semibold text-ink hover:border-primary-200"
-            >
-              Dyspnea & Pulmonary Hyperinflation
-              <span className="font-medium text-primary-700">See air trapping</span>
-            </Link>
-          </div>
+        <section className="mt-12" aria-label="Clinic Conversations">
+          <h2 className={sectionHeadingClass}>Clinic Conversations</h2>
+          <ul className={`mt-6 ${hubGridClass}`}>
+            {VISUALS.map((visual) => (
+              <li key={visual.to} className="h-full">
+                <HubCard
+                  to={visual.to}
+                  title={visual.title}
+                  summary={visual.summary}
+                  heading="h3"
+                />
+              </li>
+            ))}
+          </ul>
         </section>
-
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {LABS.map((lab) => (
-            <li key={lab.to}>
-              <Link
-                to={lab.to}
-                className="group flex h-full flex-col rounded-2xl border border-border bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-md"
-              >
-                <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">
-                  {lab.count} cases · {lab.detail}
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-ink group-hover:text-primary-700">
-                  {lab.name}
-                </h2>
-                <p className="mt-2 text-sm font-medium text-ink">{lab.tagline}</p>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-ink-muted">{lab.blurb}</p>
-                <span className="mt-6 text-sm font-semibold text-primary">Open lab</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
       </div>
     </AppShell>
   );

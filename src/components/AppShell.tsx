@@ -86,9 +86,9 @@ export function AppShell({
             <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4">
               <Link to="/" className="flex min-w-0 items-center gap-3">
                 <img
-                  src="/logo.png"
+                  src="/logo-square.svg"
                   alt=""
-                  className="h-10 w-auto shrink-0 rounded-xl shadow-sm"
+                  className="h-10 w-10 shrink-0 rounded-[8px]"
                 />
                 <span className="min-w-0">
                   <span className="block truncate text-lg font-semibold tracking-tight text-ink">
