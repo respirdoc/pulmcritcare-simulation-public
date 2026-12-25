@@ -257,6 +257,26 @@ test("chamber remodeling enlarges the strained chambers and squeezes the LV in p
   assert.ok(preExertion.septumBow > pre.septumBow);
   assert.ok(postExertion.la.scale > post.la.scale);
 
+  const combinedExertion = chamberRemodelFor("combined", 1);
+  const normalExertion = chamberRemodelFor("normal", 1);
+
+  // Rest baselines stay put; exertion growth is large enough to see on a phone.
+  assert.ok(Math.abs(pre.rv.scale - 1.28) < 0.001);
+  assert.ok(Math.abs(post.la.scale - 1.32) < 0.001);
+  assert.ok(Math.abs(combined.rv.scale - 1.3) < 0.001);
+  assert.ok(Math.abs(combined.la.scale - 1.3) < 0.001);
+
+  assert.ok(preExertion.rv.scale - pre.rv.scale >= 0.16);
+  assert.ok(preExertion.ra.scale - pre.ra.scale >= 0.1);
+  assert.ok(postExertion.la.scale - post.la.scale >= 0.15);
+  assert.ok(combinedExertion.rv.scale - combined.rv.scale >= 0.16);
+  assert.ok(combinedExertion.la.scale - combined.la.scale >= 0.15);
+  assert.ok(combinedExertion.lv.scale < combined.lv.scale);
+  assert.ok(normalExertion.rv.scale - normal.rv.scale >= 0.04);
+  assert.ok(normalExertion.rv.scale < 1.08);
+  assert.ok(combinedExertion.rv.scale < 1.55);
+  assert.ok(combinedExertion.la.scale < 1.52);
+
   const snapshot = new CirculationEngine({ mode: "precapillary", demand: 0 }).snapshot();
   assert.equal(snapshot.chamberRemodel.cue, pre.cue);
   assert.equal(snapshot.laneMorphologies.length, LANE_COUNT);

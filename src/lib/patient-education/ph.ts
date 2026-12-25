@@ -439,21 +439,21 @@ function scaleChamber(
 export function chamberRemodelFor(mode: PhMode, demand = 0): ChamberRemodel {
   const t = clamp(demand, 0, 1);
   const rest = REST_CHAMBER_REMODEL[mode];
-  const rightLoad = mode === "normal" ? 0.025 : 0.055;
-  const leftLoad = mode === "postcapillary" || mode === "combined" ? 0.06 : 0.02;
+  const rightLoad = mode === "normal" ? 0.04 : 0.1;
+  const leftLoad = mode === "postcapillary" || mode === "combined" ? 0.13 : 0.03;
   const lvSqueeze = mode === "precapillary" || mode === "combined";
 
   return {
-    ra: scaleChamber(rest.ra, t, rightLoad, 0.12),
-    rv: scaleChamber(rest.rv, t, mode === "normal" ? 0.03 : 0.07, mode === "normal" ? 0.1 : 0.28),
-    la: scaleChamber(rest.la, t, leftLoad, 0.12),
+    ra: scaleChamber(rest.ra, t, rightLoad, 0.14),
+    rv: scaleChamber(rest.rv, t, mode === "normal" ? 0.05 : 0.15, mode === "normal" ? 0.12 : 0.34),
+    la: scaleChamber(rest.la, t, leftLoad, 0.14),
     lv: lvSqueeze
       ? {
-          scale: rest.lv.scale * (1 - t * 0.045),
-          wall: rest.lv.wall + t * 0.08,
+          scale: rest.lv.scale * (1 - t * 0.07),
+          wall: rest.lv.wall + t * 0.1,
         }
-      : scaleChamber(rest.lv, t, mode === "postcapillary" ? 0.035 : 0.025, mode === "postcapillary" ? 0.22 : 0.1),
-    septumBow: rest.septumBow * (1 + t * 0.16),
+      : scaleChamber(rest.lv, t, mode === "postcapillary" ? 0.05 : 0.04, mode === "postcapillary" ? 0.26 : 0.12),
+    septumBow: rest.septumBow * (1 + t * 0.22),
     cue: rest.cue,
   };
 }
