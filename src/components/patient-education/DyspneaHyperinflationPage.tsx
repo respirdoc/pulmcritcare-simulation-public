@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { HyperinflationLungDiagram } from "@/components/patient-education/HyperinflationLungDiagram";
 import { LungVolumeTrace } from "@/components/patient-education/LungVolumeTrace";
 import { PatientEducationShell } from "@/components/patient-education/PatientEducationShell";
+import { SegmentedControl } from "@/components/patient-education/SegmentedControl";
 import {
   AIRWAY_COPY,
   AIRWAY_MODES,
@@ -32,14 +33,6 @@ const INITIAL_CONTROLS: BreathingControls = {
   inhaler: "none",
 };
 
-const choiceClass = (selected: boolean) =>
-  cn(
-    "min-h-11 rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors",
-    selected
-      ? "border-primary bg-primary text-primary-fg"
-      : "border-border bg-white text-ink hover:border-primary-200",
-  );
-
 export function DyspneaHyperinflationPage() {
   const engineRef = useRef<BreathEngine | null>(null);
   if (!engineRef.current) engineRef.current = new BreathEngine(INITIAL_CONTROLS);
@@ -53,7 +46,6 @@ export function DyspneaHyperinflationPage() {
   const inhaler = resolvedInhaler(controls);
   const explanation = explainBreathing(controls, snapshot);
   const summary = summaryForBreathing(controls, snapshot);
-  const healthyAirways = controls.airway === "healthy";
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -140,74 +132,41 @@ export function DyspneaHyperinflationPage() {
           over-full, yet there is less room to take the next deep breath.
         </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {SCENARIO_IDS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => applyScenario(id)}
-              className={choiceClass(scenario === id)}
-              aria-pressed={scenario === id}
-              data-scenario-button={id}
-              data-active={scenario === id ? "true" : "false"}
-            >
-              {SCENARIO_COPY[id].label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          className="mt-4"
+          columns={4}
+          ariaLabel="Breathing scenario"
+          value={scenario}
+          onChange={applyScenario}
+          options={SCENARIO_IDS.map((id) => ({
+            value: id,
+            label: SCENARIO_COPY[id].label,
+            attrs: { "data-scenario-button": id },
+          }))}
+        />
 
-        <div className="mt-2 grid gap-2 lg:grid-cols-2">
-          <div className="grid grid-cols-2 gap-2">
-            {AIRWAY_MODES.map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => applyAirway(id)}
-                className={choiceClass(controls.airway === id)}
-                aria-pressed={controls.airway === id}
-                data-airway-button={id}
-              >
-                {AIRWAY_COPY[id].label}
-              </button>
-            ))}
-          </div>
+        <div className="mt-2 grid items-start gap-2 lg:grid-cols-2">
+          <SegmentedControl
+            ariaLabel="Airway condition"
+            value={controls.airway}
+            onChange={applyAirway}
+            options={AIRWAY_MODES.map((id) => ({
+              value: id,
+              label: AIRWAY_COPY[id].label,
+              attrs: { "data-airway-button": id },
+            }))}
+          />
 
-          <div>
-            <p className="text-sm font-medium text-ink lg:sr-only">Inhaler support</p>
-            <div
-              className="mt-1.5 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-wash p-1 lg:mt-0"
-              role="group"
-              aria-label="Inhaler support"
-            >
-              {INHALER_SUPPORTS.map((id) => {
-                const selected = inhaler === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => applyInhaler(id)}
-                    className={cn(
-                      "min-h-11 rounded-xl px-2 py-2 text-center text-sm font-semibold leading-tight transition-colors",
-                      selected
-                        ? "bg-primary text-primary-fg"
-                        : "bg-transparent text-ink hover:bg-white",
-                      healthyAirways && id === "none" ? "opacity-80" : null,
-                    )}
-                    aria-pressed={selected}
-                    data-inhaler-button={id}
-                    data-active={selected ? "true" : "false"}
-                  >
-                    {INHALER_COPY[id].label}
-                  </button>
-                );
-              })}
-            </div>
-            {healthyAirways ? (
-              <p className="mt-1.5 text-sm text-ink-muted" data-inhaler-hint="true">
-                Inhaler support is shown with narrowed airways. Tap Inhaler to switch to Airway Narrowing.
-              </p>
-            ) : null}
-          </div>
+          <SegmentedControl
+            ariaLabel="Inhaler support"
+            value={inhaler}
+            onChange={applyInhaler}
+            options={INHALER_SUPPORTS.map((id) => ({
+              value: id,
+              label: INHALER_COPY[id].label,
+              attrs: { "data-inhaler-button": id },
+            }))}
+          />
         </div>
 
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -256,7 +215,7 @@ export function DyspneaHyperinflationPage() {
           </label>
         </div>
 
-        <section className="mt-3 grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2">
+        <section className="mt-3 grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2" data-education-visuals="true">
           <HyperinflationLungDiagram snapshot={snapshot} airway={controls.airway} inhaler={inhaler} />
           <LungVolumeTrace history={history} snapshot={snapshot} airway={controls.airway} />
         </section>

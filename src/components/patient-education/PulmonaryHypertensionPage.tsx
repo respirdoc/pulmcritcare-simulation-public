@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { PhPressureWorkload } from "@/components/patient-education/PhPressureWorkload";
 import { PulmonaryVascularLanesDiagram } from "@/components/patient-education/PulmonaryVascularLanesDiagram";
 import { PatientEducationShell } from "@/components/patient-education/PatientEducationShell";
+import { SegmentedControl } from "@/components/patient-education/SegmentedControl";
 import {
   CirculationEngine,
   FLOW_COPY,
@@ -18,20 +19,11 @@ import {
   type FlowDemand,
   type PhMode,
 } from "@/lib/patient-education";
-import { cn } from "@/lib/utils";
 
 const INITIAL_CONTROLS: CirculationControls = {
   mode: "normal",
   demand: 0,
 };
-
-const choiceClass = (selected: boolean) =>
-  cn(
-    "min-h-11 rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors",
-    selected
-      ? "border-primary bg-primary text-primary-fg"
-      : "border-border bg-white text-ink hover:border-primary-200",
-  );
 
 export function PulmonaryHypertensionPage() {
   const engineRef = useRef<CirculationEngine | null>(null);
@@ -105,36 +97,30 @@ export function PulmonaryHypertensionPage() {
           backs up, pressure rises and the right heart has to work harder.
         </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
-          {PH_MODES.map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => applyMode(id)}
-              className={choiceClass(controls.mode === id)}
-              aria-pressed={controls.mode === id}
-              data-scenario-button={id}
-              data-active={controls.mode === id ? "true" : "false"}
-            >
-              {MODE_COPY[id].label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          className="mt-4"
+          columns={4}
+          ariaLabel="Circulation pattern"
+          value={controls.mode}
+          onChange={applyMode}
+          options={PH_MODES.map((id) => ({
+            value: id,
+            label: MODE_COPY[id].label,
+            attrs: { "data-scenario-button": id },
+          }))}
+        />
 
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {FLOW_DEMANDS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => applyDemand(id)}
-              className={choiceClass(demandMode === id)}
-              aria-pressed={demandMode === id}
-              data-demand-button={id}
-            >
-              {FLOW_COPY[id].label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          className="mt-2"
+          ariaLabel="Blood flow demand"
+          value={demandMode}
+          onChange={applyDemand}
+          options={FLOW_DEMANDS.map((id) => ({
+            value: id,
+            label: FLOW_COPY[id].label,
+            attrs: { "data-demand-button": id },
+          }))}
+        />
 
         <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
           <Button
@@ -169,7 +155,7 @@ export function PulmonaryHypertensionPage() {
           </label>
         </div>
 
-        <section className="mt-3 grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2">
+        <section className="mt-3 grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2" data-education-visuals="true">
           <PulmonaryVascularLanesDiagram snapshot={snapshot} />
           <PhPressureWorkload snapshot={snapshot} />
         </section>
