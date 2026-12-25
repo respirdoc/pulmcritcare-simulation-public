@@ -25,6 +25,14 @@ const INITIAL_CONTROLS: CirculationControls = {
   demand: 0,
 };
 
+const choiceClass = (selected: boolean) =>
+  cn(
+    "min-h-11 rounded-2xl border px-3 py-2 text-left text-sm font-semibold transition-colors",
+    selected
+      ? "border-primary bg-primary text-primary-fg"
+      : "border-border bg-white text-ink hover:border-primary-200",
+  );
+
 export function PulmonaryHypertensionPage() {
   const engineRef = useRef<CirculationEngine | null>(null);
   if (!engineRef.current) engineRef.current = new CirculationEngine(INITIAL_CONTROLS);
@@ -79,36 +87,31 @@ export function PulmonaryHypertensionPage() {
   return (
     <PatientEducationShell crumb="Pulmonary Hypertension">
       <main
-        className="mx-auto max-w-6xl px-4 pb-16 pt-8"
+        className="mx-auto max-w-6xl px-4 pb-12 pt-3"
         data-education-page="pulmonary-hypertension"
         data-scenario={controls.mode}
         data-demand={demandMode}
         data-mpap={snapshot.hemo.mPap.toFixed(1)}
         data-pawp={snapshot.hemo.pawp.toFixed(1)}
       >
-        <p className="text-sm font-medium uppercase tracking-wide text-primary-700">Patient education</p>
-        <h1 className="mt-2 max-w-3xl text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
+        <div className="flex flex-col lg:h-[calc(100dvh-5.25rem)]">
+        <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           Why the right heart works harder when lung vessels narrow
         </h1>
-        <p className="mt-4 max-w-3xl text-base leading-relaxed text-ink-muted">
+        <p className="mt-2 max-w-3xl text-base leading-relaxed text-ink-muted">
           Blood from the right heart travels through the lungs in many small vessel
           lanes, then leaves through the left heart. When those lanes stay open and
           the exit is clear, pressure stays low. If lanes narrow, or the left heart
           backs up, pressure rises and the right heart has to work harder.
         </p>
 
-        <div className="mt-6 grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
           {PH_MODES.map((id) => (
             <button
               key={id}
               type="button"
               onClick={() => applyMode(id)}
-              className={cn(
-                "min-h-12 rounded-2xl border px-3 py-3 text-left text-sm font-semibold transition",
-                controls.mode === id
-                  ? "border-primary bg-primary text-primary-fg shadow-sm"
-                  : "border-border bg-white text-ink hover:border-primary-200",
-              )}
+              className={choiceClass(controls.mode === id)}
               aria-pressed={controls.mode === id}
               data-scenario-button={id}
               data-active={controls.mode === id ? "true" : "false"}
@@ -118,18 +121,13 @@ export function PulmonaryHypertensionPage() {
           ))}
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           {FLOW_DEMANDS.map((id) => (
             <button
               key={id}
               type="button"
               onClick={() => applyDemand(id)}
-              className={cn(
-                "min-h-12 rounded-2xl border px-3 py-3 text-left text-sm font-semibold transition",
-                demandMode === id
-                  ? "border-primary bg-primary text-primary-fg shadow-sm"
-                  : "border-border bg-white text-ink hover:border-primary-200",
-              )}
+              className={choiceClass(demandMode === id)}
               aria-pressed={demandMode === id}
               data-demand-button={id}
             >
@@ -137,9 +135,8 @@ export function PulmonaryHypertensionPage() {
             </button>
           ))}
         </div>
-        <p className="mt-2 text-sm text-ink-muted">{FLOW_COPY[demandMode].hint}</p>
 
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
           <Button
             type="button"
             variant="outline"
@@ -150,7 +147,7 @@ export function PulmonaryHypertensionPage() {
             {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
             {playing ? "Pause" : "Play"}
           </Button>
-          <label className="flex min-h-11 flex-1 flex-col justify-center gap-1 rounded-2xl border border-border bg-white px-4 py-2">
+          <label className="flex min-h-11 flex-1 flex-col justify-center gap-1 rounded-2xl border border-border bg-white px-4 py-1.5">
             <span className="flex items-center justify-between text-sm font-medium text-ink">
               Blood flow / exertion
               <span className="font-mono text-xs text-ink-muted">{snapshot.hemo.co.toFixed(1)} L/min</span>
@@ -165,26 +162,25 @@ export function PulmonaryHypertensionPage() {
                 const demand = Number(event.target.value) / 100;
                 setControls((current) => ({ ...current, demand }));
               }}
-              className="pace-slider h-11 w-full"
+              className="pace-slider h-8 w-full"
               aria-label="Blood flow and exertion"
               data-demand-slider="true"
             />
           </label>
         </div>
 
-        <section className="mt-6 grid gap-4 lg:grid-cols-2">
+        <section className="mt-3 grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-2">
           <PulmonaryVascularLanesDiagram snapshot={snapshot} />
           <PhPressureWorkload snapshot={snapshot} />
         </section>
+        </div>
 
-        <article className="mt-4 rounded-2xl border border-border bg-white p-5 shadow-sm">
-          <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">
-            What you are seeing
-          </p>
+        <article className="mt-4 rounded-2xl border border-border bg-white p-4">
+          <h2 className="text-sm font-semibold text-ink">What you are seeing</h2>
           <p className="mt-2 text-base leading-relaxed text-ink" data-explanation="true">
             {explanation}
           </p>
-          <p className="mt-3 rounded-2xl bg-primary-25 px-4 py-3 text-sm leading-relaxed text-ink">
+          <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-ink">
             {MODE_COPY[controls.mode].analogy}
           </p>
         </article>
@@ -195,7 +191,7 @@ export function PulmonaryHypertensionPage() {
           <Callout title="What it means for the heart" body={callouts.heart} />
         </section>
 
-        <p className="mt-8 text-sm leading-relaxed text-ink-muted">
+        <p className="mt-6 text-sm leading-relaxed text-ink-muted">
           For patient education and bedside discussion; not individualized medical advice.
         </p>
       </main>
@@ -205,8 +201,8 @@ export function PulmonaryHypertensionPage() {
 
 function Callout({ title, body }: { title: string; body: string }) {
   return (
-    <article className="rounded-2xl border border-border bg-white p-4 shadow-sm">
-      <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">{title}</p>
+    <article className="rounded-2xl border border-border bg-white p-4">
+      <h2 className="text-sm font-semibold text-ink">{title}</h2>
       <p className="mt-2 text-sm leading-relaxed text-ink">{body}</p>
     </article>
   );

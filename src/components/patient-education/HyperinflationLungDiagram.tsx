@@ -68,20 +68,16 @@ export function HyperinflationLungDiagram({
   const baselineLabelY = snapshot.eelvL < FRC_L - 0.08 ? baselineY + 16 : baselineY - 10;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-      <div className="border-b border-border px-4 py-3">
-        <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">
-          Lungs, small airways, and diaphragm
-        </p>
-        <p className="mt-1 text-sm text-ink-muted">
-          Watch the leftover air, the fresh breath, and the room still left at the top.
-        </p>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
+      <div className="border-b border-border px-4 py-2">
+        <h2 className="text-sm font-semibold text-ink">Lungs, small airways, and diaphragm</h2>
       </div>
+      <div className="relative min-h-0 w-full flex-1 lg:min-h-0">
       <svg
         viewBox="0 0 420 572"
         role="img"
         aria-label="Animated lungs showing leftover air, a fresh breath, remaining room to inhale, small-airway caliber, and diaphragm shape"
-        className="mx-auto h-auto w-full flex-1"
+        className="mx-auto h-auto w-full lg:absolute lg:inset-0 lg:h-full lg:w-full"
         data-lung-diagram="true"
         data-eelv={snapshot.eelvL.toFixed(2)}
         data-ic={snapshot.icL.toFixed(2)}
@@ -204,7 +200,8 @@ export function HyperinflationLungDiagram({
           inhaler={inhaler}
         />
       </svg>
-      <div className="mt-auto flex flex-wrap gap-3 border-t border-border px-4 py-3 text-xs text-ink-muted">
+      </div>
+      <div className="mt-auto flex flex-wrap gap-3 border-t border-border px-4 py-2 text-xs text-ink-muted">
         <LegendSwatch className="bg-[#f3e0c4] ring-1 ring-warn/40" label={leftover} />
         <LegendSwatch className="bg-primary" label="Fresh breath" />
         <LegendSwatch className="bg-primary-25 ring-1 ring-primary-100" label="Room left to breathe in" />
@@ -293,9 +290,9 @@ function AirwayInset({
           : "Stays open — air leaves before the next breath";
   return (
     <g>
-      <rect x="70" y="468" width="280" height="90" rx="16" fill="#ffffff" stroke="#e5e7eb" />
+      <rect x="70" y="468" width="280" height="90" rx="16" fill="#f8fafb" />
       <text x="210" y="488" textAnchor="middle" fill="#357a94" fontFamily={FONT} fontSize="11" fontWeight="700">
-        Small airway · {phase === "inspire" ? "breathing in" : "breathing out"}
+        Small airway, {phase === "inspire" ? "breathing in" : "breathing out"}
       </text>
       <path
         d={`M108 ${top + 16} C 150 ${top + 16 - wallGap / 6}, 270 ${top + 16 - wallGap / 6}, 312 ${top + 16}`}

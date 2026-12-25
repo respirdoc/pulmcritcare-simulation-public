@@ -48,20 +48,16 @@ export function LungVolumeTrace({
   const lastX = visible.length ? xForTime(visible[visible.length - 1]!.t, now) : WIDTH - PAD.r;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-      <div className="border-b border-border px-4 py-3">
-        <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">
-          Live lung-volume trace
-        </p>
-        <p className="mt-1 text-sm text-ink-muted">
-          Each breath is a wave. The space under the full-lung ceiling is the room to breathe.
-        </p>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
+      <div className="border-b border-border px-4 py-2">
+        <h2 className="text-sm font-semibold text-ink">Live lung-volume trace</h2>
       </div>
+      <div className="relative min-h-0 w-full flex-1">
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
         aria-label="Rolling volume-time tracing of lung volume between the floor and the full lung ceiling"
-        className="h-auto w-full flex-1"
+        className="h-auto w-full lg:absolute lg:inset-0 lg:h-full lg:w-full"
         data-volume-trace="true"
         data-eelv={snapshot.eelvL.toFixed(2)}
       >
@@ -182,13 +178,14 @@ export function LungVolumeTrace({
         <circle cx={lastX} cy={volY} r="4.5" fill="#4396b5" stroke="#ffffff" strokeWidth="1.5" />
 
         <text x={WIDTH / 2} y={HEIGHT - 12} textAnchor="middle" fill="#6b7280" fontFamily={FONT} fontSize="11">
-          Time · liters of air in the lungs
+          Time, liters of air in the lungs
         </text>
         <text x={16} y={HEIGHT / 2} fill="#6b7280" fontFamily={FONT} fontSize="11" transform={`rotate(-90 16 ${HEIGHT / 2})`}>
           Lung volume
         </text>
       </svg>
-      <div className="mt-auto grid grid-cols-3 gap-2 border-t border-border px-3 py-3 text-xs sm:px-4">
+      </div>
+      <div className="mt-auto grid grid-cols-3 divide-x divide-border border-t border-border px-1 py-2 text-xs sm:px-2">
         <TraceStat label={leftoverLabel} hint="EELV" value={`${snapshot.eelvL.toFixed(1)} L`} />
         <TraceStat label="Fresh breath" hint="VT" value={`${snapshot.vtL.toFixed(1)} L`} />
         <TraceStat label="Room to breathe" hint="IC" value={`${snapshot.icL.toFixed(1)} L`} />
@@ -199,10 +196,10 @@ export function LungVolumeTrace({
 
 function TraceStat({ label, hint, value }: { label: string; hint: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-2xl bg-wash px-2 py-2 sm:px-3">
+    <div className="min-w-0 px-2 py-1 sm:px-3">
       <p className="font-semibold leading-tight text-ink">{label}</p>
       <p className="font-mono text-sm text-ink">{value}</p>
-      <p className="text-2xs uppercase tracking-wider text-subtle">{hint}</p>
+      <p className="text-xs text-subtle">{hint}</p>
     </div>
   );
 }

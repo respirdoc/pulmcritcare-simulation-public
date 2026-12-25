@@ -544,20 +544,16 @@ export function PulmonaryVascularLanesDiagram({ snapshot }: { snapshot: Circulat
   const backedCount = morphologies.filter((lane) => lane.kind === "backed-up").length;
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-      <div className="border-b border-border px-4 py-3">
-        <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">
-          Heart, lungs, and vessel lanes
-        </p>
-        <p className="mt-1 text-sm text-ink-muted">
-          Follow the closed circuit: right heart, lung vessel lanes, left heart, then the body.
-        </p>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
+      <div className="border-b border-border px-4 py-2">
+        <h2 className="text-sm font-semibold text-ink">Heart, lungs, and vessel lanes</h2>
       </div>
+      <div className="relative min-h-0 w-full flex-1">
       <svg
         viewBox="0 0 460 730"
         role="img"
         aria-label="Closed circuit schematic with right and left heart chambers, lungs enclosing five pulmonary vessel lanes, and a systemic body loop"
-        className="mx-auto h-auto w-full flex-1"
+        className="mx-auto h-auto w-full lg:absolute lg:inset-0 lg:h-full lg:w-full"
         data-lanes-diagram="true"
         data-open-lanes={snapshot.openLaneCount}
         data-closed-lanes={snapshot.closedLaneCount}
@@ -776,7 +772,7 @@ export function PulmonaryVascularLanesDiagram({ snapshot }: { snapshot: Circulat
           testId="systemic"
         />
 
-        <rect x="168" y="568" width="124" height="36" rx="18" fill="#ffffff" stroke="#e5e7eb" />
+        <rect x="168" y="568" width="124" height="36" rx="18" fill="#ffffff" />
         <text x="230" y="591" textAnchor="middle" fill="#357a94" fontFamily={FONT} fontSize="12" fontWeight="700">
           Body
         </text>
@@ -784,7 +780,8 @@ export function PulmonaryVascularLanesDiagram({ snapshot }: { snapshot: Circulat
           Systemic circuit returns blood to the right heart
         </text>
       </svg>
-      <div className="mt-auto flex flex-wrap gap-3 border-t border-border px-4 py-3 text-xs text-ink-muted">
+      </div>
+      <div className="mt-auto flex flex-wrap gap-3 border-t border-border px-4 py-2 text-xs text-ink-muted">
         <LegendSwatch className="bg-primary" label="Open lane" />
         <LegendSwatch className="bg-[#f8efe3] ring-1 ring-warn/40" label="Narrowed capillary" />
         <LegendSwatch className="bg-[#f3e0c4] ring-1 ring-warn/40" label="Backed-up vessel" />
@@ -849,7 +846,6 @@ function HeartLabels({
         height="20"
         rx="10"
         fill="#ffffff"
-        stroke="#e5e7eb"
         data-chamber-cue-chip="true"
       />
       <text
