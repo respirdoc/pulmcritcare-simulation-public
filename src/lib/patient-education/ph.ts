@@ -404,7 +404,7 @@ const REST_CHAMBER_REMODEL: Record<PhMode, ChamberRemodel> = {
     la: { scale: 0.96, wall: 1.8 },
     lv: { scale: 0.78, wall: 1.85 },
     septumBow: 15,
-    cue: "RV enlarged · LV squeezed",
+    cue: "RV enlarged, LV squeezed",
   },
   postcapillary: {
     ra: { scale: 1.06, wall: 2.05 },
@@ -412,7 +412,7 @@ const REST_CHAMBER_REMODEL: Record<PhMode, ChamberRemodel> = {
     la: { scale: 1.32, wall: 2.45 },
     lv: { scale: 1.05, wall: 3.05 },
     septumBow: 1.5,
-    cue: "LA enlarged · left side stiff",
+    cue: "LA enlarged, left side stiff",
   },
   combined: {
     ra: { scale: 1.17, wall: 2.5 },
@@ -509,7 +509,9 @@ export function laneSummary(lanes: VesselLane[]) {
   if (open) parts.push(`${open} open`);
   if (narrowed) parts.push(`${narrowed} narrowed`);
   if (closed) parts.push(`${closed} closed`);
-  return parts.join(" · ");
+  if (parts.length === 1) return parts[0]!;
+  if (parts.length === 2) return `${parts[0]} and ${parts[1]}`;
+  return `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
 }
 
 export function explainCirculation(controls: CirculationControls, snapshot?: CirculationSnapshot) {

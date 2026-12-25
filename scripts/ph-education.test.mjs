@@ -232,7 +232,7 @@ test("chamber remodeling enlarges the strained chambers and squeezes the LV in p
   assert.ok(Math.abs(normal.lv.scale - 1) < 0.01);
   assert.equal(normal.septumBow, 0);
 
-  assert.equal(pre.cue, "RV enlarged · LV squeezed");
+  assert.equal(pre.cue, "RV enlarged, LV squeezed");
   assert.ok(pre.rv.scale > normal.rv.scale + 0.2);
   assert.ok(pre.ra.scale > normal.ra.scale);
   assert.ok(pre.rv.wall > normal.rv.wall + 1);
@@ -240,7 +240,7 @@ test("chamber remodeling enlarges the strained chambers and squeezes the LV in p
   assert.ok(pre.la.scale <= 1);
   assert.ok(pre.septumBow > 10);
 
-  assert.equal(post.cue, "LA enlarged · left side stiff");
+  assert.equal(post.cue, "LA enlarged, left side stiff");
   assert.ok(post.la.scale > normal.la.scale + 0.25);
   assert.ok(post.lv.wall > normal.lv.wall + 0.8);
   assert.ok(post.rv.scale > normal.rv.scale);

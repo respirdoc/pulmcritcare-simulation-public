@@ -42,20 +42,16 @@ export function PhPressureWorkload({ snapshot }: { snapshot: CirculationSnapshot
   const backupChipY = pawpY > PAD.t + 34 ? pawpY - 28 : Math.min(floorY - 28, pawpY + 10);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-      <div className="border-b border-border px-4 py-3">
-        <p className="text-2xs font-semibold uppercase tracking-wider text-primary-700">
-          Pressure and right-heart workload
-        </p>
-        <p className="mt-1 text-sm text-ink-muted">
-          Pressure in the lung vessels is compared with backup from the left-heart exit.
-        </p>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
+      <div className="border-b border-border px-4 py-2">
+        <h2 className="text-sm font-semibold text-ink">Pressure and right-heart workload</h2>
       </div>
+      <div className="relative min-h-0 w-full flex-1">
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         role="img"
         aria-label="Pressure tracing from the right heart through the lung vessels to the left-heart exit, with a usual upper-limit line"
-        className="h-auto w-full flex-1"
+        className="h-auto w-full lg:absolute lg:inset-0 lg:h-full lg:w-full"
         data-pressure-trace="true"
         data-mpap={snapshot.hemo.mPap.toFixed(1)}
         data-pawp={snapshot.hemo.pawp.toFixed(1)}
@@ -114,7 +110,7 @@ export function PhPressureWorkload({ snapshot }: { snapshot: CirculationSnapshot
         <LabelChip
           x={PAD.l + 8}
           y={PAD.t + 8}
-          text="Usual upper limit · 20 mmHg"
+          text="Usual upper limit 20 mmHg"
           fill="#357a94"
         />
 
@@ -169,7 +165,8 @@ export function PhPressureWorkload({ snapshot }: { snapshot: CirculationSnapshot
           Pressure
         </text>
       </svg>
-      <div className="mt-auto grid grid-cols-3 gap-2 border-t border-border px-3 py-3 text-xs sm:px-4">
+      </div>
+      <div className="mt-auto grid grid-cols-3 divide-x divide-border border-t border-border px-1 py-2 text-xs sm:px-2">
         <TraceStat
           label="Lung vessels"
           hint="Pressure"
@@ -203,7 +200,7 @@ function LabelChip({
   const left = anchor === "end" ? x - width : x;
   return (
     <g>
-      <rect x={left} y={y} width={width} height="20" rx="10" fill="#ffffff" stroke="#e5e7eb" />
+      <rect x={left} y={y} width={width} height="20" rx="10" fill="#ffffff" />
       <text
         x={anchor === "end" ? x - 8 : x + 8}
         y={y + 14}
@@ -221,10 +218,10 @@ function LabelChip({
 
 function TraceStat({ label, hint, value }: { label: string; hint: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-2xl bg-wash px-2 py-2 sm:px-3">
+    <div className="min-w-0 px-2 py-1 sm:px-3">
       <p className="font-semibold leading-tight text-ink">{label}</p>
       <p className="font-mono text-sm text-ink">{value}</p>
-      <p className="text-2xs uppercase tracking-wider text-subtle">{hint}</p>
+      <p className="text-xs text-subtle">{hint}</p>
     </div>
   );
 }
