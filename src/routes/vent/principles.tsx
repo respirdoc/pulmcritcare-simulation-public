@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
+import { ScrollStrip } from "@/components/ScrollStrip";
 import { WaveCard } from "@/components/vent/WaveCard";
 import { Button } from "@/components/ui/button";
 
@@ -557,7 +558,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 function Table({ heads, rows }: { heads: string[]; rows: string[][] }) {
   return (
-    <div className="mt-5 overflow-x-auto">
+    <ScrollStrip className="mt-5" data-scroll-strip="principles-table">
       <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-primary-100 bg-primary-25">
@@ -580,6 +581,6 @@ function Table({ heads, rows }: { heads: string[]; rows: string[][] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollStrip>
   );
 }

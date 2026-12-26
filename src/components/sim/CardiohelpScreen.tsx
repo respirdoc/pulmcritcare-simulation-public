@@ -98,7 +98,7 @@ export function CardiohelpScreen({
           </p>
           <span className="flex shrink-0 items-center gap-2">
             {onMute ? (
-              <button type="button" onClick={onMute} className="min-h-11 px-2 font-mono text-2xs uppercase tracking-wide">
+              <button type="button" onClick={onMute} className="pressable min-h-11 px-2 font-mono text-2xs uppercase tracking-wide">
                 {muted ? "Muted" : "Silence"}
               </button>
             ) : null}
@@ -190,7 +190,7 @@ function PumpKey({ label, disabled, onClick }: { label: string; disabled: boolea
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="min-h-12 rounded-lg border border-hls-line bg-hls text-sm font-semibold text-hls-ink disabled:opacity-40"
+      className="pressable min-h-12 rounded-lg border border-hls-line bg-hls text-sm font-semibold text-hls-ink disabled:opacity-40"
     >
       {label}
     </button>
@@ -228,7 +228,7 @@ function GasKey({
           type="button"
           disabled={disabled}
           onClick={onDown}
-          className="min-h-12 rounded-lg border border-hls-line bg-hls-face text-xl font-medium disabled:opacity-40"
+          className="pressable min-h-12 rounded-lg border border-hls-line bg-hls-face text-xl font-medium disabled:opacity-40"
           aria-label={`Decrease ${label}`}
         >
           −
@@ -238,7 +238,7 @@ function GasKey({
           type="button"
           disabled={disabled}
           onClick={onUp}
-          className="min-h-12 rounded-lg border border-hls-line bg-hls-face text-xl font-medium disabled:opacity-40"
+          className="pressable min-h-12 rounded-lg border border-hls-line bg-hls-face text-xl font-medium disabled:opacity-40"
           aria-label={`Increase ${label}`}
         >
           +

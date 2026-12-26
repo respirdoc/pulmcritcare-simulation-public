@@ -9,6 +9,7 @@ import {
 } from "@/components/case-library";
 import { Button } from "@/components/ui/button";
 import { sortedCases, circuitName, type Difficulty, type SimCase } from "@/lib/sim";
+import { matchesSearch } from "@/lib/search";
 
 export const Route = createFileRoute("/ecmo/")({ component: EcmoHome });
 
@@ -46,24 +47,21 @@ function matchesCircuit(c: SimCase, circuit: CircuitFilter) {
 }
 
 function matchesQuery(c: SimCase, q: string) {
-  if (!q) return true;
-  const hay = `${c.title} ${c.stem} ${circuitName(c)} ${c.id}`.toLowerCase();
-  return hay.includes(q);
+  return matchesSearch(`${c.title} ${c.stem} ${circuitName(c)} ${c.id}`, q);
 }
 
 function EcmoHome() {
   const [circuit, setCircuit] = useState<CircuitFilter>("all");
   const [level, setLevel] = useState<LevelFilter>("all");
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
   const list = useMemo(() => {
     return sortedCases().filter((c) => {
       if (!matchesCircuit(c, circuit)) return false;
       if (level !== "all" && c.difficulty !== level) return false;
-      if (!matchesQuery(c, q)) return false;
+      if (!matchesQuery(c, query)) return false;
       return true;
     });
-  }, [circuit, level, q]);
+  }, [circuit, level, query]);
 
   return (
     <AppShell lab="ecmo">
@@ -85,6 +83,7 @@ function EcmoHome() {
       <CaseLibrarySection
         count={list.length}
         empty={list.length === 0}
+        listKey={`${circuit}-${level}-${query}`}
         search={
           <CaseSearchField value={query} onChange={setQuery} placeholder="Search ECMO cases" />
         }

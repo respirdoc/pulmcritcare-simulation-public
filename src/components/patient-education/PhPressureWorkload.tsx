@@ -42,7 +42,7 @@ export function PhPressureWorkload({ snapshot }: { snapshot: CirculationSnapshot
   const backupChipY = pawpY > PAD.t + 34 ? pawpY - 28 : Math.min(floorY - 28, pawpY + 10);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-card">
       <div className="border-b border-border px-4 py-2">
         <h2 className="text-sm font-semibold text-ink">Pressure and right-heart workload</h2>
       </div>

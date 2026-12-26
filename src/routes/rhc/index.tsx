@@ -9,6 +9,7 @@ import {
 } from "@/components/case-library";
 import { Button } from "@/components/ui/button";
 import { sortedCases, phenotypeName, type Difficulty } from "@/lib/rhc";
+import { matchesSearch } from "@/lib/search";
 
 export const Route = createFileRoute("/rhc/")({ component: RhcHome });
 
@@ -47,18 +48,13 @@ function RhcHome() {
   const [phenotype, setPhenotype] = useState<PhenotypeFilter>("all");
   const [level, setLevel] = useState<LevelFilter>("all");
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
   const list = useMemo(() => {
     return sortedCases().filter((c) => {
       if (phenotype !== "all" && c.phenotype !== phenotype) return false;
       if (level !== "all" && c.difficulty !== level) return false;
-      if (q) {
-        const hay = `${c.title} ${c.stem} ${phenotypeName(c.phenotype)} ${c.id}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
+      return matchesSearch(`${c.title} ${c.stem} ${phenotypeName(c.phenotype)} ${c.id}`, query);
     });
-  }, [phenotype, level, q]);
+  }, [phenotype, level, query]);
 
   return (
     <AppShell lab="rhc">
@@ -80,6 +76,7 @@ function RhcHome() {
       <CaseLibrarySection
         count={list.length}
         empty={list.length === 0}
+        listKey={`${phenotype}-${level}-${query}`}
         search={<CaseSearchField value={query} onChange={setQuery} placeholder="Search RHC cases" />}
         filters={
           <>

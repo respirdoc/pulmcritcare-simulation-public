@@ -48,7 +48,7 @@ export function LungVolumeTrace({
   const lastX = visible.length ? xForTime(visible[visible.length - 1]!.t, now) : WIDTH - PAD.r;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-card">
       <div className="border-b border-border px-4 py-2">
         <h2 className="text-sm font-semibold text-ink">Live lung-volume trace</h2>
       </div>

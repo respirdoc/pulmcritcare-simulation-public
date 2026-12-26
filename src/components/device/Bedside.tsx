@@ -33,12 +33,28 @@ export function Bedside({
     <>
       <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-3">
         <div className="space-y-3 lg:col-span-7">
-          <div className={cn(tab !== "device" && "hidden lg:block")}>{device}</div>
-          <div className={cn(tab !== "patient" && "hidden lg:block")}>{patient}</div>
+          <div className={cn(tab !== "device" && "hidden lg:block")}>
+            <div key={tab === "device" ? "device-on" : "device-off"} className={tab === "device" ? "view-enter-mobile" : undefined}>
+              {device}
+            </div>
+          </div>
+          <div className={cn(tab !== "patient" && "hidden lg:block")}>
+            <div key={tab === "patient" ? "patient-on" : "patient-off"} className={tab === "patient" ? "view-enter-mobile" : undefined}>
+              {patient}
+            </div>
+          </div>
         </div>
         <div className="space-y-3 lg:sticky lg:top-14 lg:col-span-5 lg:max-h-[calc(100dvh-4.5rem)] lg:self-start lg:overflow-y-auto">
-          <div className={cn(tab !== "orders" && "hidden lg:block")}>{orders}</div>
-          <div className={cn(tab !== "case" && "hidden lg:block")}>{casePanel}</div>
+          <div className={cn(tab !== "orders" && "hidden lg:block")}>
+            <div key={tab === "orders" ? "orders-on" : "orders-off"} className={tab === "orders" ? "view-enter-mobile" : undefined}>
+              {orders}
+            </div>
+          </div>
+          <div className={cn(tab !== "case" && "hidden lg:block")}>
+            <div key={tab === "case" ? "case-on" : "case-off"} className={tab === "case" ? "view-enter-mobile" : undefined}>
+              {casePanel}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -47,7 +63,7 @@ export function Bedside({
           <button
             type="button"
             onClick={() => onTab("case")}
-            className="flex min-h-11 w-full items-center justify-center border-t border-primary-200 bg-primary-25 px-4 text-sm font-medium text-primary-800"
+            className="pressable flex min-h-11 w-full items-center justify-center border-t border-primary-200 bg-primary-25 px-4 text-sm font-medium text-primary-800"
           >
             {nudge}
           </button>
@@ -68,7 +84,7 @@ export function Bedside({
                 window.scrollTo({ top: 0 });
               }}
               className={cn(
-                "min-h-14 text-sm font-medium",
+                "pressable min-h-14 text-sm font-medium",
                 tab === item.id ? "text-primary-800" : "text-ink-muted",
               )}
               aria-current={tab === item.id ? "page" : undefined}

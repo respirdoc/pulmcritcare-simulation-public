@@ -9,6 +9,7 @@ import {
 } from "@/components/case-library";
 import { Button } from "@/components/ui/button";
 import { sortedCases, modeName, type Difficulty, type VentMode } from "@/lib/vent";
+import { matchesSearch } from "@/lib/search";
 
 export const Route = createFileRoute("/vent/")({ component: VentHome });
 
@@ -33,18 +34,16 @@ function VentHome() {
   const [mode, setMode] = useState<ModeFilter>("all");
   const [level, setLevel] = useState<LevelFilter>("all");
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
   const list = useMemo(() => {
     return sortedCases().filter((c) => {
       if (mode !== "all" && c.mode !== mode) return false;
       if (level !== "all" && c.difficulty !== level) return false;
-      if (q) {
-        const hay = `${c.title} ${c.stem} ${modeName(c.mode)} ${c.id} ${c.debrief.diagnosis}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
+      return matchesSearch(
+        `${c.title} ${c.stem} ${modeName(c.mode)} ${c.id} ${c.debrief.diagnosis}`,
+        query,
+      );
     });
-  }, [mode, level, q]);
+  }, [mode, level, query]);
 
   return (
     <AppShell lab="vent">
@@ -66,6 +65,7 @@ function VentHome() {
       <CaseLibrarySection
         count={list.length}
         empty={list.length === 0}
+        listKey={`${mode}-${level}-${query}`}
         search={
           <CaseSearchField
             value={query}

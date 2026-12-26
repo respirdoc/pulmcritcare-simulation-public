@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       className={cn(
-        "grid items-stretch gap-1 rounded-2xl border border-border bg-wash p-1",
+        "grid items-stretch gap-1 rounded-2xl bg-wash p-1 shadow-card",
         COLUMN_CLASS[columns],
         className,
       )}
@@ -44,7 +44,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             onClick={() => onChange(option.value)}
             className={cn(
-              "inline-flex min-h-11 items-center justify-center rounded-xl px-2 py-2 text-center text-sm font-semibold leading-tight transition-colors",
+              "pressable inline-flex min-h-11 items-center justify-center rounded-xl px-2 py-2 text-center text-sm font-semibold leading-tight",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
               selected ? "bg-primary text-primary-fg" : "bg-transparent text-ink hover:bg-white",
             )}

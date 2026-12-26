@@ -195,7 +195,7 @@ export function Simulator({ caseDef }: { caseDef: RhcCase }) {
           <button
             type="button"
             onClick={() => setMuted((v) => !v)}
-            className="ml-auto font-mono text-2xs uppercase tracking-wider text-crit/80 hover:text-crit"
+            className="pressable ml-auto font-mono text-2xs uppercase tracking-wider text-crit/80 hover:text-crit"
           >
             {muted ? "Alarms off" : "Mute"}
           </button>

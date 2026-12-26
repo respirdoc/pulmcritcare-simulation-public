@@ -26,7 +26,7 @@ export function WaveformPanel({ state }: { state: RhcState }) {
   const focused = TRACES.find((trace) => trace.id === channel);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-cath-line bg-cath text-cath-fg shadow-lg" aria-label="Hemodynamic monitor">
+    <section className="overflow-hidden rounded-2xl border border-cath-line bg-cath text-cath-fg shadow-md" aria-label="Hemodynamic monitor">
       <header className="flex items-center justify-between gap-3 border-b border-cath-line px-3 py-2">
         <p className="font-mono text-2xs uppercase tracking-widest text-cath-muted">Right heart catheter</p>
         <p className="font-mono text-2xs uppercase tracking-widest text-cath-muted">
@@ -43,7 +43,7 @@ export function WaveformPanel({ state }: { state: RhcState }) {
             type="button"
             onClick={() => setChannel(trace.id)}
             className={cn(
-              "min-h-12 rounded-md border font-mono text-xs font-semibold",
+              "pressable min-h-12 rounded-md border font-mono text-xs font-semibold",
               channel === trace.id ? "border-cath-fg bg-cath-2 text-cath-fg" : "border-cath-line text-cath-muted",
               wedge && trace.id === "pcwp" && channel !== "pcwp" && "border-cath-yellow text-cath-yellow",
             )}
@@ -55,7 +55,7 @@ export function WaveformPanel({ state }: { state: RhcState }) {
           type="button"
           onClick={() => setChannel("all")}
           className={cn(
-            "min-h-12 rounded-md border font-mono text-xs font-semibold",
+            "pressable min-h-12 rounded-md border font-mono text-xs font-semibold",
             channel === "all" ? "border-cath-fg bg-cath-2 text-cath-fg" : "border-cath-line text-cath-muted",
           )}
         >

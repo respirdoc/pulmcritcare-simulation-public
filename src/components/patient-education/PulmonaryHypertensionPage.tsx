@@ -19,6 +19,8 @@ import {
   type FlowDemand,
   type PhMode,
 } from "@/lib/patient-education";
+import { surfaceCardClass } from "@/lib/card";
+import { cn } from "@/lib/utils";
 
 const INITIAL_CONTROLS: CirculationControls = {
   mode: "normal",
@@ -130,10 +132,10 @@ export function PulmonaryHypertensionPage() {
             onClick={() => setPlaying((value) => !value)}
             aria-pressed={!playing}
           >
-            {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+            {playing ? <Pause className="size-4" /> : <Play className="play-icon size-4" />}
             {playing ? "Pause" : "Play"}
           </Button>
-          <label className="flex min-h-11 flex-1 flex-col justify-center gap-1 rounded-2xl border border-border bg-white px-4 py-1.5">
+          <label className={cn(surfaceCardClass, "flex min-h-11 flex-1 flex-col justify-center gap-1 px-4 py-1.5")}>
             <span className="flex items-center justify-between text-sm font-medium text-ink">
               Blood flow / exertion
               <span className="font-mono text-xs text-ink-muted">{snapshot.hemo.co.toFixed(1)} L/min</span>
@@ -161,7 +163,7 @@ export function PulmonaryHypertensionPage() {
         </section>
         </div>
 
-        <article className="mt-4 rounded-2xl border border-border bg-white p-4">
+        <article className={cn(surfaceCardClass, "mt-4 p-4")}>
           <h2 className="text-sm font-semibold text-ink">What you are seeing</h2>
           <p className="mt-2 text-base leading-relaxed text-ink" data-explanation="true">
             {explanation}
@@ -187,7 +189,7 @@ export function PulmonaryHypertensionPage() {
 
 function Callout({ title, body }: { title: string; body: string }) {
   return (
-    <article className="rounded-2xl border border-border bg-white p-4">
+    <article className={cn(surfaceCardClass, "p-4")}>
       <h2 className="text-sm font-semibold text-ink">{title}</h2>
       <p className="mt-2 text-sm leading-relaxed text-ink">{body}</p>
     </article>

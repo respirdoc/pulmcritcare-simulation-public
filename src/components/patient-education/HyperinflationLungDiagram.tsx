@@ -68,7 +68,7 @@ export function HyperinflationLungDiagram({
   const baselineLabelY = snapshot.eelvL < FRC_L - 0.08 ? baselineY + 16 : baselineY - 10;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-white">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl bg-white shadow-card">
       <div className="border-b border-border px-4 py-2">
         <h2 className="text-sm font-semibold text-ink">Lungs, small airways, and diaphragm</h2>
       </div>
