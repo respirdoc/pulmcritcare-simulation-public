@@ -11,7 +11,7 @@ export function AuthSlot() {
   return (
     <Link
       to="/login"
-      className="inline-flex h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-medium text-ink-muted hover:bg-primary-25 hover:text-primary-700 sm:px-4"
+      className="pressable inline-flex h-10 items-center whitespace-nowrap rounded-full px-3 text-sm font-medium text-ink-muted hover:bg-primary-25 hover:text-primary-700 sm:px-4"
     >
       Sign in
     </Link>

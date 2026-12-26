@@ -25,6 +25,9 @@ export function CaseSearchField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
         className="h-11 w-full rounded-full border border-border bg-white px-4 text-sm text-ink placeholder:text-subtle focus:border-primary-200 focus:outline-none focus:ring-2 focus:ring-primary/20"
       />
     </label>
@@ -55,7 +58,7 @@ export function CaseFilterRow<T extends string>({
               onClick={() => onChange(option.id)}
               aria-pressed={selected}
               className={cn(
-                "h-10 min-w-16 rounded-full px-4 text-sm font-medium",
+                "pressable h-10 min-w-16 rounded-full px-4 text-sm font-medium",
                 selected
                   ? "bg-primary-25 text-primary-700"
                   : "text-ink-muted hover:bg-white hover:text-primary-700",
@@ -75,12 +78,14 @@ export function CaseLibrarySection({
   search,
   filters,
   empty,
+  listKey,
   children,
 }: {
   count: number;
   search: ReactNode;
   filters: ReactNode;
   empty: boolean;
+  listKey?: string;
   children: ReactNode;
 }) {
   return (
@@ -102,7 +107,9 @@ export function CaseLibrarySection({
         {empty ? (
           <p className="mt-8 text-sm text-ink-muted">No cases match that search. Clear the box or a filter.</p>
         ) : (
-          <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{children}</ul>
+          <ul key={listKey} className="view-enter mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {children}
+          </ul>
         )}
       </div>
     </section>

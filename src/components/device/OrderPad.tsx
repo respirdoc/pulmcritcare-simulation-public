@@ -29,7 +29,7 @@ export function OrderPad({
   }
 
   return (
-    <div className="max-h-[70vh] space-y-3 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-3 shadow-sm">
+    <div className="max-h-[70vh] space-y-3 overflow-y-auto overscroll-contain rounded-2xl bg-surface p-3 shadow-card">
       <h2 className="text-2xs font-semibold uppercase tracking-widest text-primary-700">Interventions</h2>
       {[...groups.entries()].map(([name, list]) => (
         <div key={name}>
@@ -43,7 +43,7 @@ export function OrderPad({
                 title={action.hint}
                 onClick={() => onAction(action.id)}
                 className={cn(
-                  "min-h-9 rounded-lg border px-2.5 py-1 text-left text-xs font-medium leading-snug disabled:opacity-40",
+                  "pressable min-h-9 rounded-lg border px-2.5 py-1 text-left text-xs font-medium leading-snug disabled:opacity-40",
                   action.emergency
                     ? "border-crit/40 bg-crit/10 text-crit"
                     : "border-border bg-bg text-ink hover:border-primary-200 hover:bg-primary-25",

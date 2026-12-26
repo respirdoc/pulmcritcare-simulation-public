@@ -50,7 +50,7 @@ const VISUALS = [
 const sectionHeadingClass = "text-3xl font-semibold tracking-tight text-ink sm:text-4xl";
 const hubGridClass = "grid auto-rows-fr grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4";
 const hubCardClass =
-  "flex h-full min-h-[133px] cursor-pointer flex-col rounded-2xl border border-border bg-white p-4 hover:border-primary-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0";
+  "pressable flex h-full min-h-[133px] cursor-pointer flex-col rounded-2xl bg-white p-4 shadow-card shadow-card-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:min-h-0";
 const hubCardTitleClass = "text-lg font-semibold leading-snug tracking-tight text-ink";
 const hubCardBodyClass = "mt-2 text-sm leading-snug text-ink-muted";
 
@@ -82,15 +82,15 @@ function HubCard({
 function Hub() {
   return (
     <AppShell>
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <header className="max-w-3xl">
           <h1 className={sectionHeadingClass}>Simulators</h1>
-          <p className="mt-4 text-lg text-ink-muted">
+          <p className="mt-2 text-lg text-ink-muted">
             ICU simulator cases and clinic conversation visuals.
           </p>
         </header>
 
-        <section className="mt-8" aria-label="Simulation labs">
+        <section className="mt-6" aria-label="Simulation labs">
           <ul className={hubGridClass}>
             {LABS.map((lab) => (
               <li key={lab.to} className="h-full">
@@ -106,9 +106,9 @@ function Hub() {
           </ul>
         </section>
 
-        <section className="mt-12" aria-label="Clinic Conversations">
+        <section className="mt-10" aria-label="Clinic Conversations">
           <h2 className={sectionHeadingClass}>Clinic Conversations</h2>
-          <ul className={`mt-6 ${hubGridClass}`}>
+          <ul className={`mt-4 ${hubGridClass}`}>
             {VISUALS.map((visual) => (
               <li key={visual.to} className="h-full">
                 <HubCard

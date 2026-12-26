@@ -45,7 +45,7 @@ export function AicConsole({
 
   return (
     <div
-      className="overflow-hidden rounded-2xl border border-console-border bg-aic text-aic-fg shadow-lg"
+      className="overflow-hidden rounded-2xl border border-console-border bg-aic text-aic-fg shadow-md"
       role="img"
       aria-label={`${m.pumpLabel} placement screen`}
     >
@@ -332,7 +332,7 @@ function SoftKeys({
           type="button"
           disabled={disabled || m.pLevel <= 0}
           onClick={() => onPLevel(m.pLevel - 1)}
-          className="min-h-14 rounded-md bg-aic-navy-2 font-mono text-sm text-aic-fg disabled:opacity-40"
+          className="pressable min-h-14 rounded-md bg-aic-navy-2 font-mono text-sm text-aic-fg disabled:opacity-40"
         >
           DOWN
         </button>
@@ -343,7 +343,7 @@ function SoftKeys({
           type="button"
           disabled={disabled || m.pLevel >= 9}
           onClick={() => onPLevel(m.pLevel + 1)}
-          className="min-h-14 rounded-md bg-aic-navy-2 font-mono text-sm text-aic-fg disabled:opacity-40"
+          className="pressable min-h-14 rounded-md bg-aic-navy-2 font-mono text-sm text-aic-fg disabled:opacity-40"
         >
           UP
         </button>
@@ -378,7 +378,7 @@ function Key({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "min-h-12 rounded-md border bg-aic-navy-2 px-2 font-mono text-2xs uppercase tracking-wide text-aic-fg disabled:opacity-40",
+        "pressable min-h-12 rounded-md border bg-aic-navy-2 px-2 font-mono text-2xs uppercase tracking-wide text-aic-fg disabled:opacity-40",
         active ? "border-aic-green text-aic-green" : "border-aic-line",
       )}
     >

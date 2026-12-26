@@ -69,13 +69,13 @@ export function VentConsole({
   const tiles = tilesFor(mode, v);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-servo-line bg-servo text-servo-fg shadow-lg" aria-label="Ventilator">
+    <section className="overflow-hidden rounded-2xl border border-servo-line bg-servo text-servo-fg shadow-md" aria-label="Ventilator">
       <header className="flex items-center gap-2 border-b border-servo-line px-2 py-2">
         <button
           type="button"
           disabled={disabled}
           onClick={() => setModeOpen((open) => !open)}
-          className="min-h-11 rounded-md bg-servo-yellow px-3 font-mono text-sm font-semibold text-ink disabled:opacity-50"
+          className="pressable min-h-11 rounded-md bg-servo-yellow px-3 font-mono text-sm font-semibold text-ink disabled:opacity-50"
         >
           {servoMode(mode)}
         </button>
@@ -85,7 +85,7 @@ export function VentConsole({
           type="button"
           onClick={onMute}
           className={cn(
-            "min-h-11 rounded-md border border-servo-line px-3 font-mono text-2xs uppercase tracking-wide",
+            "pressable min-h-11 rounded-md border border-servo-line px-3 font-mono text-2xs uppercase tracking-wide",
             muted ? "bg-servo-2 text-servo-muted" : "text-servo-fg",
           )}
         >
@@ -94,7 +94,7 @@ export function VentConsole({
       </header>
 
       {modeOpen ? (
-        <div className="grid grid-cols-3 gap-1 border-b border-servo-line p-2">
+        <div className="view-enter grid grid-cols-3 gap-1 border-b border-servo-line p-2">
           {(
             [
               ["mode_vc", "VC", mode === "VC"],
@@ -111,7 +111,7 @@ export function VentConsole({
                 setModeOpen(false);
               }}
               className={cn(
-                "min-h-12 rounded-md border font-mono text-sm font-semibold disabled:opacity-40",
+                "pressable min-h-12 rounded-md border font-mono text-sm font-semibold disabled:opacity-40",
                 active ? "border-servo-yellow bg-servo-yellow text-ink" : "border-servo-line text-servo-fg",
               )}
             >
@@ -146,7 +146,7 @@ export function VentConsole({
             type="button"
             onClick={() => onScreen(id)}
             className={cn(
-              "min-h-11 flex-1 font-mono text-2xs uppercase tracking-widest",
+              "pressable min-h-11 flex-1 font-mono text-2xs uppercase tracking-widest",
               screen === id ? "text-servo-yellow" : "text-servo-muted",
             )}
           >
@@ -187,7 +187,7 @@ export function VentConsole({
                 type="button"
                 disabled={disabled}
                 onClick={() => onAction(tile.down)}
-                className="min-h-11 rounded-md border border-servo-line text-lg text-servo-fg disabled:opacity-40"
+                className="pressable min-h-11 rounded-md border border-servo-line text-lg text-servo-fg disabled:opacity-40"
                 aria-label={`Decrease ${tile.label}`}
               >
                 −
@@ -196,7 +196,7 @@ export function VentConsole({
                 type="button"
                 disabled={disabled}
                 onClick={() => onAction(tile.up)}
-                className="min-h-11 rounded-md border border-servo-line text-lg text-servo-fg disabled:opacity-40"
+                className="pressable min-h-11 rounded-md border border-servo-line text-lg text-servo-fg disabled:opacity-40"
                 aria-label={`Increase ${tile.label}`}
               >
                 +
@@ -211,7 +211,7 @@ export function VentConsole({
           type="button"
           disabled={disabled}
           onClick={() => onAction("insp_hold")}
-          className="min-h-12 rounded-md border border-servo-line font-mono text-xs uppercase tracking-wide text-servo-fg disabled:opacity-40"
+          className="pressable min-h-12 rounded-md border border-servo-line font-mono text-xs uppercase tracking-wide text-servo-fg disabled:opacity-40"
         >
           Insp. hold
         </button>
@@ -219,7 +219,7 @@ export function VentConsole({
           type="button"
           disabled={disabled}
           onClick={() => onAction("exp_hold")}
-          className="min-h-12 rounded-md border border-servo-line font-mono text-xs uppercase tracking-wide text-servo-fg disabled:opacity-40"
+          className="pressable min-h-12 rounded-md border border-servo-line font-mono text-xs uppercase tracking-wide text-servo-fg disabled:opacity-40"
         >
           Exp. hold
         </button>

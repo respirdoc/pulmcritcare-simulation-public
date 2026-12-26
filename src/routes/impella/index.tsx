@@ -9,6 +9,7 @@ import {
 } from "@/components/case-library";
 import { Button } from "@/components/ui/button";
 import { sortedCases, deviceName, type Difficulty, type ImpellaMode } from "@/lib/impella";
+import { matchesSearch } from "@/lib/search";
 
 export const Route = createFileRoute("/impella/")({ component: ImpellaHome });
 
@@ -34,18 +35,13 @@ function ImpellaHome() {
   const [device, setDevice] = useState<DeviceFilter>("all");
   const [level, setLevel] = useState<LevelFilter>("all");
   const [query, setQuery] = useState("");
-  const q = query.trim().toLowerCase();
   const list = useMemo(() => {
     return sortedCases().filter((c) => {
       if (device !== "all" && c.mode !== device) return false;
       if (level !== "all" && c.difficulty !== level) return false;
-      if (q) {
-        const hay = `${c.title} ${c.stem} ${deviceName(c.mode)} ${c.id}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
+      return matchesSearch(`${c.title} ${c.stem} ${deviceName(c.mode)} ${c.id}`, query);
     });
-  }, [device, level, q]);
+  }, [device, level, query]);
 
   return (
     <AppShell lab="impella">
@@ -67,6 +63,7 @@ function ImpellaHome() {
       <CaseLibrarySection
         count={list.length}
         empty={list.length === 0}
+        listKey={`${device}-${level}-${query}`}
         search={
           <CaseSearchField value={query} onChange={setQuery} placeholder="Search Impella cases" />
         }
